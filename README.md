@@ -13,8 +13,33 @@ The code is intentionally organized so the CFR engine is generic and the Kuhn ru
 ## Run
 
 ```bash
-cargo run --release -- --iterations 100000 --output artifacts/kuhn_strategy.json
+cargo run --release -- train --iterations 100000 --output artifacts/kuhn_strategy.json
 ```
+
+## Replay A Saved Strategy
+
+Once you have a JSON export, you can replay it over sampled hands with a fixed seed:
+
+```bash
+cargo run --release -- replay \
+  --input artifacts/kuhn_strategy.json \
+  --hands 100000 \
+  --seed 7
+```
+
+For machine-readable output, emit the replay summary as JSON:
+
+```bash
+cargo run --release -- replay \
+  --input artifacts/kuhn_strategy.json \
+  --hands 100000 \
+  --seed 7 \
+  --format json
+```
+
+Replay normalizes the per-action weights stored in each information set, so you
+can edit the exported probabilities by hand to explore how the strategy value
+changes. Weights must still be finite and non-negative.
 
 ## What gets exported
 
@@ -30,6 +55,13 @@ The JSON report includes:
   - how often CFR visited it;
   - average action probabilities;
   - cumulative regrets.
+
+The replay output includes:
+
+- the saved expected utilities from the input file;
+- the exact expected utilities recomputed from the loaded weights;
+- the realized total and per-hand utilities from the sampled replay;
+- the RNG seed and hand count used to generate the sample.
 
 ## Project layout
 

@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeMap, btree_map::Entry};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::game::{ExtensiveGame, GameNode};
 
@@ -124,7 +124,7 @@ fn uniform_strategy(action_count: usize) -> Vec<f64> {
 ///
 /// This is intentionally verbose rather than compact so developers can inspect
 /// the output without reverse engineering hidden state from the trainer.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct StrategyReport {
     /// Game name supplied by the concrete implementation.
     pub game: String,
@@ -139,7 +139,7 @@ pub struct StrategyReport {
 }
 
 /// One exported information set with its learned average strategy.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct InfoSetReport {
     /// Stable information-set identifier such as `player=0|card=J|history=root`.
     pub key: String,
@@ -152,7 +152,7 @@ pub struct InfoSetReport {
 }
 
 /// Per-action strategy and cumulative regret.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct ActionReport {
     /// Action label supplied by the game implementation.
     pub name: String,
