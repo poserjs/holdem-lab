@@ -208,7 +208,7 @@ impl<G: ExtensiveGame> CfrTrainer<G> {
                     .action_labels
                     .iter()
                     .cloned()
-                    .zip(average_strategy.into_iter())
+                    .zip(average_strategy)
                     .zip(info_set.regret_sum.iter().copied())
                     .map(
                         |((name, average_probability), cumulative_regret)| ActionReport {

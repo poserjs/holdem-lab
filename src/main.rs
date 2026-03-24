@@ -1,4 +1,8 @@
-use std::{error::Error, fs, path::PathBuf};
+use std::{
+    error::Error,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use clap::{Args as ClapArgs, Parser, Subcommand, ValueEnum};
 
@@ -124,7 +128,7 @@ fn run_replay(args: ReplayArgs) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn print_replay_text(input: &PathBuf, replay: &ReplayReport) {
+fn print_replay_text(input: &Path, replay: &ReplayReport) {
     println!("Game: {}", replay.game);
     println!("Strategy file: {}", input.display());
     println!("Hands: {}", replay.hands);

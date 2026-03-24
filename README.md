@@ -41,6 +41,24 @@ Replay normalizes the per-action weights stored in each information set, so you
 can edit the exported probabilities by hand to explore how the strategy value
 changes. Weights must still be finite and non-negative.
 
+## Web Strategy Lab
+
+A Next.js strategy editor lives in [`web/`](./web). It can:
+
+- scan the workspace for saved strategy JSON files;
+- load a strategy into a tree explorer grouped by player and history;
+- edit action probabilities with sliders;
+- save the edited strategy to the same path or a new JSON file;
+- replay the edited strategy through the existing Rust `replay` command;
+- show a range-style matrix for the selected decision spot.
+
+Run it with:
+
+```bash
+cd web
+npm run dev
+```
+
 ## What gets exported
 
 The JSON report includes:

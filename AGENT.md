@@ -45,6 +45,21 @@ cargo run --release -- replay --input artifacts/kuhn_strategy.json --hands 10000
 cargo fmt
 cargo build
 cargo test
+cargo clippy --all-targets --all-features -- -D warnings
+```
+
+Rust toolchain requirements:
+
+- keep `rustfmt` and `clippy` installed via the repository toolchain configuration.
+
+If work touches the Next.js app in `web/`, also treat it as a normal package workflow:
+
+```bash
+cd web
+npm run build
+npm run lint
+npm test
+npm pack --dry-run
 ```
 
 ## Finish Criteria
@@ -54,5 +69,13 @@ Do not consider work complete until all of the following have been run successfu
 - `cargo fmt`
 - `cargo build`
 - `cargo test`
+- `cargo clippy --all-targets --all-features -- -D warnings`
+
+If work touches the Next.js app in `web/`, also run:
+
+- `cd web && npm run build`
+- `cd web && npm run lint`
+- `cd web && npm test`
+- `cd web && npm pack --dry-run`
 
 If any of those cannot be run, call that out explicitly in the final handoff.
