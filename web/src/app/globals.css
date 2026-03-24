@@ -142,7 +142,7 @@ button {
 .main-grid {
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+  grid-template-columns: 1fr;
   align-items: start;
 }
 
@@ -482,8 +482,7 @@ button {
 }
 
 .explorer-panel {
-  position: sticky;
-  top: 1rem;
+  position: static;
 }
 
 .tree-scroll {
@@ -625,6 +624,10 @@ button {
   background: linear-gradient(180deg, rgba(255, 250, 240, 0.8), rgba(244, 236, 220, 0.7));
 }
 
+.decision-table-shell-compact {
+  border-radius: 0.9rem;
+}
+
 .decision-table {
   width: 100%;
   border-collapse: collapse;
@@ -656,6 +659,11 @@ button {
 .decision-table thead th:first-child,
 .decision-card-cell {
   width: 7rem;
+}
+
+.decision-table-compact thead th:first-child,
+.decision-table-compact .decision-card-cell {
+  width: 4.75rem;
 }
 
 .decision-row-selected {
@@ -690,8 +698,30 @@ button {
   font-weight: 700;
 }
 
+.decision-table-compact th,
+.decision-table-compact td {
+  padding: 0.65rem 0.7rem;
+}
+
+.decision-table-compact thead th {
+  padding: 0.55rem 0.7rem;
+  font-size: 0.72rem;
+}
+
+.decision-table-compact .decision-card-pill {
+  min-width: 2.3rem;
+  min-height: 2.2rem;
+  padding: 0 0.55rem;
+  border-radius: 0.8rem;
+  font-size: 0.9rem;
+}
+
 .decision-actions-cell {
   padding: 0.8rem 1rem;
+}
+
+.decision-table-compact .decision-actions-cell {
+  padding: 0.55rem 0.7rem;
 }
 
 .decision-cell-button {
@@ -707,6 +737,11 @@ button {
     border-color 160ms ease,
     box-shadow 160ms ease,
     transform 160ms ease;
+}
+
+.decision-table-compact .decision-cell-button {
+  padding: 0.65rem;
+  border-radius: 0.85rem;
 }
 
 .decision-cell-button:hover {
@@ -740,11 +775,8 @@ button {
   gap: 0.5rem;
 }
 
-.decision-summary-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
+.decision-table-compact .decision-row-body {
+  gap: 0.35rem;
 }
 
 .decision-bar {
@@ -754,6 +786,11 @@ button {
   border-radius: 1rem;
   background: rgba(16, 32, 25, 0.08);
   box-shadow: inset 0 0 0 1px rgba(16, 32, 25, 0.06);
+}
+
+.decision-table-compact .decision-bar {
+  min-height: 2.35rem;
+  border-radius: 0.8rem;
 }
 
 .decision-bar-segment {
@@ -777,10 +814,12 @@ button {
   text-wrap: balance;
 }
 
-.decision-summary {
-  color: rgba(16, 32, 25, 0.76);
-  font-size: 0.86rem;
-  font-weight: 600;
+.decision-table-compact .decision-bar-label {
+  font-size: 0.66rem;
+}
+
+.decision-table-compact .matrix-regrets {
+  font-size: 0.64rem;
 }
 
 .decision-empty {

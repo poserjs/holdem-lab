@@ -30,6 +30,7 @@ import {
   setActionProbability,
   setInfoSetLocked,
   sortActionsLeastToMostAggressive,
+  sortCards,
 } from "@/lib/strategy-utils";
 import type { StrategyHistoryTreeNode } from "@/lib/strategy-utils";
 
@@ -83,25 +84,37 @@ function fileStamp(updatedAt: string): string {
   }).format(new Date(updatedAt));
 }
 
-function infoSetMixLabel(infoSet: StrategyInfoSetReport): string {
-  return infoSet.actions
-    .map(
-      (action) =>
-        `${action.name.slice(0, 1).toUpperCase()} ${Math.round(action.average_probability * 100)}`,
-    )
-    .join(" / ");
-}
-
 function formatRegret(value: number): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}`;
 }
 
-function actionPercent(
-  actions: StrategyInfoSetReport["actions"] | undefined,
-  name: "bet" | "call" | "check",
-): string {
-  const action = actions?.find((item) => item.name === name);
-  return action ? formatPercent(action.average_probability) : "—";
+type DecisionTableRow = {
+  card: string;
+  infoSet: StrategyInfoSetReport | null;
+};
+
+function buildDecisionTableRows(
+  strategy: StrategyReport,
+  cards: string[],
+  infoSetKeys: string[],
+): DecisionTableRow[] {
+  const rows = cards.length
+    ? cards
+    : sortCards(
+        infoSetKeys
+          .map((infoSetKey) => parseInfoSetKey(infoSetKey).card)
+          .filter((card): card is string => Boolean(card)),
+      );
+
+  return rows.map((card) => {
+    const infoSetKey =
+      infoSetKeys.find((candidate) => parseInfoSetKey(candidate).card === card) ?? null;
+
+    return {
+      card,
+      infoSet: findInfoSet(strategy, infoSetKey),
+    };
+  });
 }
 
 function filterTreeNodes(
@@ -203,6 +216,9 @@ function DecisionTreeNode({
   const active = selectedGroupId === node.id;
   const isExpanded = forceExpanded || expandedNodeIds.has(node.id);
   const hasChildren = node.children.length > 0;
+  const tableRows = showCards
+    ? buildDecisionTableRows(strategy, node.cards, node.infoSetKeys)
+    : [];
 
   return (
     <div className="tree-node" style={{ paddingLeft: `${depth * 0.95}rem` }}>
@@ -233,39 +249,13 @@ function DecisionTreeNode({
 
       {isExpanded ? (
         <div className="tree-node-body">
-          {showCards && node.infoSetKeys.length > 0 ? (
-            <div className="tree-leaf-list">
-              {node.infoSetKeys.map((infoSetKey) => {
-                const infoSet = findInfoSet(strategy, infoSetKey);
-                if (!infoSet) {
-                  return null;
-                }
-
-                const parsed = parseInfoSetKey(infoSetKey);
-                const rowMeta = `Bet ${actionPercent(infoSet.actions, "bet")} • Call ${actionPercent(infoSet.actions, "call")} • Check ${actionPercent(infoSet.actions, "check")}`;
-                const selected = selectedInfoSetKey === infoSetKey;
-
-                return (
-                  <button
-                    key={infoSetKey}
-                    className={`info-set-button ${selected ? "info-set-button-active" : ""} ${infoSet.locked ? "info-set-button-locked" : ""}`}
-                    type="button"
-                    onClick={() => onSelectInfoSet(node, infoSetKey)}
-                  >
-                    <span className="info-set-card">{parsed.card ?? "?"}</span>
-                    <span className="info-set-copy">
-                      <span className="info-set-line">
-                        <span className="info-set-key">{parsed.card ?? "?"}</span>
-                        {infoSet.locked ? (
-                          <span className="pill pill-locked">Locked</span>
-                        ) : null}
-                      </span>
-                      <span className="info-set-meta">{rowMeta}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+          {showCards && tableRows.length > 0 ? (
+            <DecisionTable
+              rows={tableRows}
+              selectedInfoSetKey={selectedInfoSetKey}
+              onSelectInfoSet={(infoSetKey) => onSelectInfoSet(node, infoSetKey)}
+              compact
+            />
           ) : null}
 
           {node.children.map((child) => (
@@ -286,6 +276,95 @@ function DecisionTreeNode({
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function DecisionTable({
+  rows,
+  selectedInfoSetKey,
+  onSelectInfoSet,
+  showRegrets = false,
+  compact = false,
+}: {
+  rows: DecisionTableRow[];
+  selectedInfoSetKey: string | null;
+  onSelectInfoSet: (infoSetKey: string) => void;
+  showRegrets?: boolean;
+  compact?: boolean;
+}) {
+  return (
+    <div className={`decision-table-shell ${compact ? "decision-table-shell-compact" : ""}`}>
+      <table className={`decision-table ${compact ? "decision-table-compact" : ""}`}>
+        <thead>
+          <tr>
+            <th>Card</th>
+            <th>Action mix</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ card, infoSet }) => {
+            const selected = infoSet?.key === selectedInfoSetKey;
+            const sortedActions = infoSet
+              ? sortActionsLeastToMostAggressive(infoSet.actions)
+              : [];
+            const locked = infoSet?.locked ?? false;
+
+            return (
+              <tr
+                key={card}
+                className={`${selected ? "decision-row-selected" : ""} ${locked ? "decision-row-locked" : ""}`}
+              >
+                <th scope="row" className="decision-card-cell">
+                  <span className="decision-card-pill">{card}</span>
+                </th>
+                <td className="decision-actions-cell">
+                  {infoSet ? (
+                    <button
+                      className={`decision-cell-button ${selected ? "decision-cell-button-selected" : ""} ${locked ? "decision-cell-button-locked" : ""}`}
+                      type="button"
+                      onClick={() => onSelectInfoSet(infoSet.key)}
+                    >
+                      <span className="decision-row-body">
+                        <span className="decision-bar" aria-hidden>
+                          {sortedActions.map((action) => (
+                            <span
+                              key={action.name}
+                              className="decision-bar-segment"
+                              style={{
+                                width: `${Math.max(action.average_probability * 100, 0)}%`,
+                                backgroundColor: actionTone(action.name),
+                              }}
+                            >
+                              {action.average_probability >= 0.16 ? (
+                                <span className="decision-bar-label">
+                                  {action.name} {formatPercent(action.average_probability)}
+                                </span>
+                              ) : null}
+                            </span>
+                          ))}
+                        </span>
+                        {showRegrets ? (
+                          <span className="matrix-regrets">
+                            {sortedActions
+                              .map(
+                                (action) =>
+                                  `${action.name}: ${formatRegret(action.cumulative_regret)}`,
+                              )
+                              .join(" / ")}
+                          </span>
+                        ) : null}
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="decision-empty">No data for this card.</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -313,14 +392,7 @@ function RangeMatrix({
     );
   }
 
-  const rowInfoSets = group.cards.map((card) => {
-    const infoSetKey =
-      group.infoSetKeys.find((candidate) => parseInfoSetKey(candidate).card === card) ?? null;
-    return {
-      card,
-      infoSet: findInfoSet(strategy, infoSetKey),
-    };
-  });
+  const rowInfoSets = buildDecisionTableRows(strategy, group.cards, group.infoSetKeys);
 
   return (
     <div className="panel">
@@ -334,82 +406,12 @@ function RangeMatrix({
         <span className="pill">{rowInfoSets.length} card rows</span>
       </div>
 
-      <div className="decision-table-shell">
-        <table className="decision-table">
-          <thead>
-            <tr>
-              <th>Card</th>
-              <th>Action mix</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rowInfoSets.map(({ card, infoSet }) => {
-              const selected = infoSet?.key === selectedInfoSetKey;
-              const sortedActions = infoSet
-                ? sortActionsLeastToMostAggressive(infoSet.actions)
-                : [];
-              const locked = infoSet?.locked ?? false;
-
-              return (
-                <tr
-                  key={card}
-                  className={`${selected ? "decision-row-selected" : ""} ${locked ? "decision-row-locked" : ""}`}
-                >
-                  <th scope="row" className="decision-card-cell">
-                    <span className="decision-card-pill">{card}</span>
-                  </th>
-                  <td className="decision-actions-cell">
-                    {infoSet ? (
-                      <button
-                        className={`decision-cell-button ${selected ? "decision-cell-button-selected" : ""} ${locked ? "decision-cell-button-locked" : ""}`}
-                        type="button"
-                        onClick={() => onSelectInfoSet(infoSet.key)}
-                      >
-                        <span className="decision-row-body">
-                          <span className="decision-bar" aria-hidden>
-                            {sortedActions.map((action) => (
-                              <span
-                                key={action.name}
-                                className="decision-bar-segment"
-                                style={{
-                                  width: `${Math.max(action.average_probability * 100, 0)}%`,
-                                  backgroundColor: actionTone(action.name),
-                                }}
-                              >
-                                {action.average_probability >= 0.16 ? (
-                                  <span className="decision-bar-label">
-                                    {action.name} {formatPercent(action.average_probability)}
-                                  </span>
-                                ) : null}
-                              </span>
-                            ))}
-                          </span>
-                          <span className="decision-summary-line">
-                            <span className="decision-summary">{infoSetMixLabel(infoSet)}</span>
-                            {locked ? <span className="pill pill-locked">Locked</span> : null}
-                          </span>
-                          {showRegrets ? (
-                            <span className="matrix-regrets">
-                              {sortedActions
-                                .map(
-                                  (action) =>
-                                    `${action.name}: ${formatRegret(action.cumulative_regret)}`,
-                                )
-                                .join(" / ")}
-                            </span>
-                          ) : null}
-                        </span>
-                      </button>
-                    ) : (
-                      <span className="decision-empty">No data for this card.</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DecisionTable
+        rows={rowInfoSets}
+        selectedInfoSetKey={selectedInfoSetKey}
+        onSelectInfoSet={onSelectInfoSet}
+        showRegrets={showRegrets}
+      />
 
       <p className="panel-note">
         Each row shows the acting player&apos;s private card at the selected node. The
@@ -1134,6 +1136,23 @@ export function StrategyWorkbench() {
         </aside>
 
         <section className="detail-stack">
+          {strategy ? (
+            <RangeMatrix
+              strategy={strategy}
+              group={selectedGroup}
+              selectedInfoSetKey={selectedInfoSetKey}
+              onSelectInfoSet={(infoSetKey) => {
+                if (!selectedGroup) {
+                  return;
+                }
+                setSelectedGroupId(selectedGroup.id);
+                setSelectedInfoSetKey(infoSetKey);
+              }}
+              showRegrets={showRegretValues}
+              onToggleRegrets={setShowRegretValues}
+            />
+          ) : null}
+
           <div className="panel">
             <div className="panel-heading">
               <div>
@@ -1214,23 +1233,6 @@ export function StrategyWorkbench() {
               </div>
             )}
           </div>
-
-          {strategy ? (
-            <RangeMatrix
-              strategy={strategy}
-              group={selectedGroup}
-              selectedInfoSetKey={selectedInfoSetKey}
-              onSelectInfoSet={(infoSetKey) => {
-                if (!selectedGroup) {
-                  return;
-                }
-                setSelectedGroupId(selectedGroup.id);
-                setSelectedInfoSetKey(infoSetKey);
-              }}
-              showRegrets={showRegretValues}
-              onToggleRegrets={setShowRegretValues}
-            />
-          ) : null}
 
           <ReplayPanel replay={replay} />
         </section>
