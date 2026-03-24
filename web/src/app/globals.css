@@ -486,8 +486,9 @@ button {
 }
 
 .tree-scroll {
-  max-height: 60rem;
-  overflow: auto;
+  max-height: none;
+  overflow-y: visible;
+  overflow-x: auto;
 }
 
 .tree-node {
@@ -622,6 +623,16 @@ button {
   border-radius: 1rem;
   border: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(255, 250, 240, 0.8), rgba(244, 236, 220, 0.7));
+}
+
+.decision-table-title {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid rgba(16, 32, 25, 0.08);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #1f3a2f;
 }
 
 .decision-table-shell-compact {

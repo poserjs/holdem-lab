@@ -249,9 +249,10 @@ function DecisionTreeNode({
 
       {isExpanded ? (
         <div className="tree-node-body">
-          {showCards && tableRows.length > 0 ? (
+      {showCards && tableRows.length > 0 ? (
             <DecisionTable
               rows={tableRows}
+              title={node.player === null ? "player ?" : `player ${node.player}`}
               selectedInfoSetKey={selectedInfoSetKey}
               onSelectInfoSet={(infoSetKey) => onSelectInfoSet(node, infoSetKey)}
               compact
@@ -284,17 +285,20 @@ function DecisionTable({
   rows,
   selectedInfoSetKey,
   onSelectInfoSet,
+  title,
   showRegrets = false,
   compact = false,
 }: {
   rows: DecisionTableRow[];
   selectedInfoSetKey: string | null;
   onSelectInfoSet: (infoSetKey: string) => void;
+  title?: string;
   showRegrets?: boolean;
   compact?: boolean;
 }) {
   return (
     <div className={`decision-table-shell ${compact ? "decision-table-shell-compact" : ""}`}>
+      {title ? <div className="decision-table-title">{title}</div> : null}
       <table className={`decision-table ${compact ? "decision-table-compact" : ""}`}>
         <thead>
           <tr>
@@ -408,6 +412,7 @@ function RangeMatrix({
 
       <DecisionTable
         rows={rowInfoSets}
+        title={group.player === null ? "player ?" : `player ${group.player}`}
         selectedInfoSetKey={selectedInfoSetKey}
         onSelectInfoSet={onSelectInfoSet}
         showRegrets={showRegrets}
@@ -1087,7 +1092,7 @@ export function StrategyWorkbench() {
             <div className="panel-heading-controls">
               <span className="pill">{visibleNodeCount} nodes</span>
               <label className="matrix-toggle">
-                <span>Show cards</span>
+                <span>Show decision tables</span>
                 <SwitchToggle
                   checked={showCardsAndPercentages}
                   onToggle={setShowCardsAndPercentages}
