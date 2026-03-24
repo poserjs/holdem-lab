@@ -9,11 +9,13 @@ import {
   useState,
   useTransition,
 } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import { Lock, LockOpen, RotateCcw } from "lucide-react";
 
 import type {
-  ReplayReport,
   StrategyDecisionGroup,
   StrategyFileEntry,
+  StrategyActionReport,
   StrategyInfoSetReport,
   StrategyReport,
 } from "@/lib/strategy-types";
@@ -25,9 +27,8 @@ import {
   describePlayer,
   findInfoSet,
   formatPercent,
-  formatUtility,
   parseInfoSetKey,
-  setActionProbability,
+  setActionProbabilities,
   setInfoSetLocked,
   sortActionsLeastToMostAggressive,
   sortCards,
@@ -50,7 +51,10 @@ type SaveResponse = {
 };
 
 type ReplayResponse = {
-  replay: ReplayReport;
+  replay: {
+    hands: number;
+    seed: number;
+  };
   error?: string;
 };
 
@@ -88,10 +92,37 @@ function formatRegret(value: number): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}`;
 }
 
+function probabilityEquals(left: StrategyActionReport[], right: StrategyActionReport[]): boolean {
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  const byName = new Map(right.map((action) => [action.name, action.average_probability]));
+  for (const action of left) {
+    const original = byName.get(action.name);
+    if (original === undefined) {
+      return false;
+    }
+
+    if (Math.abs(action.average_probability - original) > 1e-9) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 type DecisionTableRow = {
   card: string;
   infoSet: StrategyInfoSetReport | null;
 };
+
+type ActionProbabilityEntry = {
+  name: string;
+  probability: number;
+};
+
+const EDGE_SNAP_EPSILON = 0.003;
 
 function buildDecisionTableRows(
   strategy: StrategyReport,
@@ -200,6 +231,11 @@ function DecisionTreeNode({
   onSelectGroup,
   onSelectInfoSet,
   showCards,
+  onSetActionProbabilities,
+  onSplitDrag,
+  onToggleLock,
+  onResetInfoSet,
+  baselineStrategy,
 }: {
   node: StrategyHistoryTreeNode;
   strategy: StrategyReport;
@@ -211,7 +247,12 @@ function DecisionTreeNode({
   onToggleNode: (nodeId: string) => void;
   onSelectGroup: (group: StrategyDecisionGroup) => void;
   onSelectInfoSet: (group: StrategyDecisionGroup, infoSetKey: string) => void;
+  onSetActionProbabilities: (infoSetKey: string, next: ActionProbabilityEntry[]) => void;
   showCards: boolean;
+  onSplitDrag: (dragging: boolean) => void;
+  onToggleLock: (infoSetKey: string, locked: boolean) => void;
+  onResetInfoSet: (infoSetKey: string) => void;
+  baselineStrategy: StrategyReport | null;
 }) {
   const active = selectedGroupId === node.id;
   const isExpanded = forceExpanded || expandedNodeIds.has(node.id);
@@ -250,13 +291,18 @@ function DecisionTreeNode({
       {isExpanded ? (
         <div className="tree-node-body">
       {showCards && tableRows.length > 0 ? (
-            <DecisionTable
-              rows={tableRows}
-              title={node.player === null ? "player ?" : `player ${node.player}`}
-              selectedInfoSetKey={selectedInfoSetKey}
-              onSelectInfoSet={(infoSetKey) => onSelectInfoSet(node, infoSetKey)}
-              compact
-            />
+              <DecisionTable
+                rows={tableRows}
+                title={node.player === null ? "player ?" : `player ${node.player}`}
+                selectedInfoSetKey={selectedInfoSetKey}
+                onSelectInfoSet={(infoSetKey) => onSelectInfoSet(node, infoSetKey)}
+                onSetActionProbabilities={onSetActionProbabilities}
+                onSplitDrag={onSplitDrag}
+                onToggleLock={onToggleLock}
+                onResetInfoSet={onResetInfoSet}
+                baselineStrategy={baselineStrategy}
+                compact
+              />
           ) : null}
 
           {node.children.map((child) => (
@@ -272,6 +318,11 @@ function DecisionTreeNode({
               onToggleNode={onToggleNode}
               onSelectGroup={onSelectGroup}
               onSelectInfoSet={onSelectInfoSet}
+              onSetActionProbabilities={onSetActionProbabilities}
+              onSplitDrag={onSplitDrag}
+              onToggleLock={onToggleLock}
+              onResetInfoSet={onResetInfoSet}
+              baselineStrategy={baselineStrategy}
               showCards={showCards}
             />
           ))}
@@ -285,6 +336,11 @@ function DecisionTable({
   rows,
   selectedInfoSetKey,
   onSelectInfoSet,
+  onSetActionProbabilities,
+  onSplitDrag,
+  onToggleLock,
+  onResetInfoSet,
+  baselineStrategy,
   title,
   showRegrets = false,
   compact = false,
@@ -292,6 +348,11 @@ function DecisionTable({
   rows: DecisionTableRow[];
   selectedInfoSetKey: string | null;
   onSelectInfoSet: (infoSetKey: string) => void;
+  onSetActionProbabilities?: (infoSetKey: string, next: ActionProbabilityEntry[]) => void;
+  onSplitDrag?: (dragging: boolean) => void;
+  onToggleLock: (infoSetKey: string, locked: boolean) => void;
+  onResetInfoSet: (infoSetKey: string) => void;
+  baselineStrategy: StrategyReport | null;
   title?: string;
   showRegrets?: boolean;
   compact?: boolean;
@@ -304,6 +365,7 @@ function DecisionTable({
           <tr>
             <th>Card</th>
             <th>Action mix</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -313,6 +375,15 @@ function DecisionTable({
               ? sortActionsLeastToMostAggressive(infoSet.actions)
               : [];
             const locked = infoSet?.locked ?? false;
+            const originalInfoSet = infoSet && baselineStrategy
+              ? findInfoSet(baselineStrategy, infoSet.key)
+              : null;
+            const canReset =
+              Boolean(infoSet && originalInfoSet) &&
+              !probabilityEquals(
+                infoSet.actions,
+                originalInfoSet?.actions ?? [],
+              );
 
             return (
               <tr
@@ -330,24 +401,15 @@ function DecisionTable({
                       onClick={() => onSelectInfoSet(infoSet.key)}
                     >
                       <span className="decision-row-body">
-                        <span className="decision-bar" aria-hidden>
-                          {sortedActions.map((action) => (
-                            <span
-                              key={action.name}
-                              className="decision-bar-segment"
-                              style={{
-                                width: `${Math.max(action.average_probability * 100, 0)}%`,
-                                backgroundColor: actionTone(action.name),
-                              }}
-                            >
-                              {action.average_probability >= 0.16 ? (
-                                <span className="decision-bar-label">
-                                  {action.name} {formatPercent(action.average_probability)}
-                                </span>
-                              ) : null}
-                            </span>
-                          ))}
-                        </span>
+                        <DecisionBar
+                          infoSetKey={infoSet.key}
+                          sortedActions={sortedActions}
+                          selected={selected}
+                          locked={locked}
+                          canEdit={Boolean(onSetActionProbabilities)}
+                          onSetActionProbabilities={onSetActionProbabilities}
+                          onSplitDrag={onSplitDrag}
+                        />
                         {showRegrets ? (
                           <span className="matrix-regrets">
                             {sortedActions
@@ -364,6 +426,57 @@ function DecisionTable({
                     <span className="decision-empty">No data for this card.</span>
                   )}
                 </td>
+                <td className="decision-actions-buttons-cell">
+                  <div className="decision-actions-buttons">
+                    <button
+                      className={`decision-action-btn decision-action-btn-lock ${
+                        locked
+                          ? "decision-action-btn-lock-active"
+                          : "decision-action-btn-lock-inactive"
+                      }`}
+                      type="button"
+                      disabled={!infoSet}
+                      title={infoSet ? `${locked ? "Unlock" : "Lock"} infoset` : "No infoset to lock"}
+                      aria-label={
+                        infoSet
+                          ? `${locked ? "Unlock" : "Lock"} ${infoSet.key}`
+                          : "No infoset to lock"
+                      }
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (infoSet) {
+                          onToggleLock(infoSet.key, !locked);
+                        }
+                      }}
+                    >
+                      {infoSet && locked ? (
+                        <Lock className="decision-action-icon" strokeWidth={2.1} />
+                      ) : (
+                        <LockOpen className="decision-action-icon" strokeWidth={2.1} />
+                      )}
+                    </button>
+                    <button
+                      className={`decision-action-btn decision-action-btn-reset ${
+                        canReset
+                          ? "decision-action-btn-reset-active"
+                          : "decision-action-btn-reset-inactive"
+                      }`}
+                      type="button"
+                      disabled={!canReset}
+                      title="Reset to file values"
+                      aria-label={`Reset ${infoSet?.key ?? "infoset"} to file values`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (!infoSet || !canReset) {
+                          return;
+                        }
+                        onResetInfoSet(infoSet.key);
+                      }}
+                    >
+                      <RotateCcw className="decision-action-icon" strokeWidth={2.1} />
+                    </button>
+                  </div>
+                </td>
               </tr>
             );
           })}
@@ -373,11 +486,193 @@ function DecisionTable({
   );
 }
 
+function DecisionBar({
+  infoSetKey,
+  sortedActions,
+  selected,
+  locked,
+  canEdit,
+  onSetActionProbabilities,
+  onSplitDrag,
+}: {
+  infoSetKey: string;
+  sortedActions: StrategyActionReport[];
+  selected: boolean;
+  locked: boolean;
+  canEdit: boolean;
+  onSetActionProbabilities?: (infoSetKey: string, next: ActionProbabilityEntry[]) => void;
+  onSplitDrag?: (dragging: boolean) => void;
+}) {
+  const canResize = canEdit && !locked && sortedActions.length > 1;
+  const barRef = useRef<HTMLDivElement>(null);
+  const activeBoundaryRef = useRef<number | null>(null);
+
+  const boundaries = useMemo(() => {
+    const next: number[] = [];
+    let runningTotal = 0;
+
+    for (const action of sortedActions) {
+      runningTotal += Math.max(0, Math.min(1, action.average_probability));
+      next.push(runningTotal);
+    }
+
+    return next;
+  }, [sortedActions]);
+
+  const handleBoundaryMove = useCallback(
+    (boundaryIndex: number, event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (!canResize || !barRef.current || !onSetActionProbabilities) {
+        return;
+      }
+
+      const rectangle = barRef.current.getBoundingClientRect();
+      if (rectangle.width <= 0) {
+        return;
+      }
+
+      const before = boundaryIndex > 0 ? boundaries[boundaryIndex - 1] ?? 0 : 0;
+      const after = 1 - (boundaries[boundaryIndex + 1] ?? 1);
+
+      const pointerX = Math.min(Math.max(event.clientX - rectangle.left, 0), rectangle.width);
+      const normalizedPointer = pointerX / rectangle.width;
+      const clamped = Math.min(Math.max(normalizedPointer, before), 1 - after);
+      let leftWidth = Math.max(0, clamped - before);
+      let rightWidth = Math.max(0, 1 - clamped - after);
+
+      // Snap hard to the edge so the rendered bar does not leave a tiny residual sliver.
+      if (leftWidth <= EDGE_SNAP_EPSILON) {
+        leftWidth = 0;
+      }
+      if (rightWidth <= EDGE_SNAP_EPSILON) {
+        rightWidth = 0;
+      }
+
+      const combinedWidth = leftWidth + rightWidth;
+      if (combinedWidth > 0) {
+        leftWidth /= combinedWidth;
+        rightWidth /= combinedWidth;
+      }
+
+      const next = sortedActions.map((action) => ({
+        name: action.name,
+        probability: action.average_probability,
+      }));
+      next[boundaryIndex] = {
+        ...next[boundaryIndex],
+        probability: leftWidth,
+      };
+      next[boundaryIndex + 1] = {
+        ...next[boundaryIndex + 1],
+        probability: rightWidth,
+      };
+
+      onSetActionProbabilities(infoSetKey, next);
+    },
+    [canResize, onSetActionProbabilities, boundaries, infoSetKey, sortedActions],
+  );
+
+  const handleBoundaryStart = useCallback(
+    (boundaryIndex: number, event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (!canResize) {
+        return;
+      }
+
+      activeBoundaryRef.current = boundaryIndex;
+      onSplitDrag?.(true);
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.setPointerCapture(event.pointerId);
+    },
+    [canResize, onSplitDrag],
+  );
+
+  const handleBoundaryStop = useCallback(() => {
+    if (activeBoundaryRef.current === null) {
+      return;
+    }
+
+    activeBoundaryRef.current = null;
+    onSplitDrag?.(false);
+  }, [onSplitDrag]);
+
+  const handleBoundaryDrag = useCallback(
+    (boundaryIndex: number, event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (activeBoundaryRef.current !== boundaryIndex) {
+        return;
+      }
+
+      handleBoundaryMove(boundaryIndex, event);
+    },
+    [handleBoundaryMove],
+  );
+
+  return (
+    <div className={`decision-bar ${selected ? "decision-bar-selected" : ""}`} ref={barRef}>
+      {sortedActions.map((action, index) => {
+        const normalizedProbability =
+          action.average_probability <= EDGE_SNAP_EPSILON
+            ? 0
+            : action.average_probability >= 1 - EDGE_SNAP_EPSILON
+              ? 1
+              : action.average_probability;
+        const collapsed = normalizedProbability === 0;
+        const unlabeled = normalizedProbability < 0.16;
+        const hideLeadingDivider =
+          index > 0 &&
+          ((sortedActions[index - 1]?.average_probability ?? 0) <= EDGE_SNAP_EPSILON ||
+            normalizedProbability <= EDGE_SNAP_EPSILON);
+
+        return (
+          <span
+            key={action.name}
+            className={`decision-bar-segment ${hideLeadingDivider ? "decision-bar-segment-no-divider" : ""} ${collapsed ? "decision-bar-segment-collapsed" : ""} ${unlabeled ? "decision-bar-segment-unlabeled" : ""}`}
+            title={`${action.name} ${formatPercent(normalizedProbability)}`}
+            aria-label={`${action.name} ${formatPercent(normalizedProbability)}`}
+            style={{
+              width: `${Math.max(normalizedProbability * 100, 0)}%`,
+              backgroundColor: actionTone(action.name),
+            }}
+          >
+            {normalizedProbability >= 0.16 ? (
+              <span className="decision-bar-label">
+                {action.name} {formatPercent(normalizedProbability)}
+              </span>
+            ) : null}
+          </span>
+        );
+      })}
+      {canResize
+        ? sortedActions.slice(0, -1).map((_, boundaryIndex) => (
+            <button
+              key={`${infoSetKey}-split-${boundaryIndex}`}
+              type="button"
+              className="decision-bar-boundary"
+              aria-label={`Adjust split between ${sortedActions[boundaryIndex].name} and ${sortedActions[boundaryIndex + 1].name}`}
+              style={{ left: `${(boundaries[boundaryIndex] ?? 0) * 100}%` }}
+              onPointerDown={(event) => handleBoundaryStart(boundaryIndex, event)}
+              onPointerMove={(event) => handleBoundaryDrag(boundaryIndex, event)}
+              onPointerUp={handleBoundaryStop}
+              onPointerCancel={handleBoundaryStop}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <span className="decision-bar-boundary-thumb" />
+            </button>
+          ))
+        : null}
+    </div>
+  );
+}
+
 function RangeMatrix({
   strategy,
   group,
   selectedInfoSetKey,
   onSelectInfoSet,
+  onSetActionProbabilities,
+  onSplitDrag,
+  onToggleLock,
+  onResetInfoSet,
+  baselineStrategy,
   showRegrets,
   onToggleRegrets,
 }: {
@@ -385,6 +680,11 @@ function RangeMatrix({
   group: StrategyDecisionGroup | null;
   selectedInfoSetKey: string | null;
   onSelectInfoSet: (infoSetKey: string) => void;
+  onSetActionProbabilities?: (infoSetKey: string, next: ActionProbabilityEntry[]) => void;
+  onSplitDrag?: (dragging: boolean) => void;
+  onToggleLock: (infoSetKey: string, locked: boolean) => void;
+  onResetInfoSet: (infoSetKey: string) => void;
+  baselineStrategy: StrategyReport | null;
   showRegrets: boolean;
   onToggleRegrets: (checked: boolean) => void;
 }) {
@@ -403,9 +703,7 @@ function RangeMatrix({
       <div className="panel-heading">
         <div>
           <h2>Decision Table</h2>
-          <p>
-            {describePlayer(group.player, strategy.players)} • {describeHistory(group.history)}
-          </p>
+          <p>{describeHistory(group.history)}</p>
         </div>
         <span className="pill">{rowInfoSets.length} card rows</span>
       </div>
@@ -415,13 +713,17 @@ function RangeMatrix({
         title={group.player === null ? "player ?" : `player ${group.player}`}
         selectedInfoSetKey={selectedInfoSetKey}
         onSelectInfoSet={onSelectInfoSet}
+        onSetActionProbabilities={onSetActionProbabilities}
+        onSplitDrag={onSplitDrag}
+        onToggleLock={onToggleLock}
+        onResetInfoSet={onResetInfoSet}
+        baselineStrategy={baselineStrategy}
         showRegrets={showRegrets}
       />
 
       <p className="panel-note">
-        Each row shows the acting player&apos;s private card at the selected node. The
-        split bar allocates space by action probability, so wider sections mean the
-        action is taken more often.
+        Each row shows the acting player&apos;s private card at the selected node. Drag split
+        boundaries in the bar to edit action probabilities.
         <label className="matrix-toggle">
           <span>Show regrets</span>
           <SwitchToggle checked={showRegrets} onToggle={onToggleRegrets} />
@@ -431,59 +733,11 @@ function RangeMatrix({
   );
 }
 
-function ReplayPanel({ replay }: { replay: ReplayReport | null }) {
-  if (!replay) {
-    return (
-      <div className="empty-panel">
-        Run replay to compare the loaded strategy against sampled outcomes.
-      </div>
-    );
-  }
-
-  return (
-    <div className="panel">
-      <div className="panel-heading">
-        <div>
-          <h2>Replay Result</h2>
-          <p>
-            {replay.hands.toLocaleString()} hands • seed {replay.seed}
-          </p>
-        </div>
-        <span className="pill">Rust replay engine</span>
-      </div>
-
-      <div className="result-grid">
-        {replay.players.map((player, index) => (
-          <div key={player} className="result-card">
-            <h3>{player}</h3>
-            <MetricTile
-              label="Saved EV"
-              value={formatUtility(replay.saved_expected_utilities[index] ?? 0)}
-            />
-            <MetricTile
-              label="Exact EV"
-              value={formatUtility(replay.exact_expected_utilities[index] ?? 0)}
-              accent
-            />
-            <MetricTile
-              label="Sample Avg"
-              value={formatUtility(replay.simulated_average_utilities[index] ?? 0)}
-            />
-            <MetricTile
-              label="Sample Total"
-              value={formatUtility(replay.simulated_total_utilities[index] ?? 0)}
-            />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function StrategyWorkbench() {
   const [hasMounted, setHasMounted] = useState(false);
   const [files, setFiles] = useState<StrategyFileEntry[]>([]);
   const [strategy, setStrategy] = useState<StrategyReport | null>(null);
+  const [baselineStrategy, setBaselineStrategy] = useState<StrategyReport | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [savePath, setSavePath] = useState("");
   const [optimizeInputPath, setOptimizeInputPath] = useState("");
@@ -496,11 +750,11 @@ export function StrategyWorkbench() {
   const [showCardsAndPercentages, setShowCardsAndPercentages] = useState(true);
   const [hands, setHands] = useState("100000");
   const [seed, setSeed] = useState("7");
-  const [replay, setReplay] = useState<ReplayReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [filterQuery, setFilterQuery] = useState("");
   const [loading, setLoading] = useState(false);
+  const [isDraggingSplit, setIsDraggingSplit] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [isPending, startTransition] = useTransition();
   const selectedPathRef = useRef<string | null>(null);
@@ -510,7 +764,6 @@ export function StrategyWorkbench() {
   const decisionTree = useMemo(() => buildDecisionTree(strategy), [strategy]);
   const selectedGroup =
     decisionGroups.find((group) => group.id === selectedGroupId) ?? decisionGroups[0] ?? null;
-  const selectedInfoSet = findInfoSet(strategy, selectedInfoSetKey);
   const normalizedQuery = deferredFilterQuery.trim().toLowerCase();
   const filteredTree = useMemo(
     () => filterTreeNodes(decisionTree, normalizedQuery),
@@ -540,13 +793,13 @@ export function StrategyWorkbench() {
         const rootId = buildDecisionTree(data.strategy)[0]?.id;
         startTransition(() => {
           setStrategy(data.strategy);
+          setBaselineStrategy(data.strategy);
           setSelectedPath(path);
           setSavePath(path);
           setOptimizeInputPath(path);
           setOptimizeOutputPath(path);
           setOptimizeIterations((current) => current || data.strategy.iterations.toString());
           setExpandedNodeIds(new Set(rootId ? [rootId] : []));
-          setReplay(null);
           setDirty(false);
         });
       } catch (loadError) {
@@ -577,6 +830,7 @@ export function StrategyWorkbench() {
           await loadStrategy(nextSelection);
         } else {
           setStrategy(null);
+          setBaselineStrategy(null);
           setSelectedPath(null);
           setSavePath("");
           setOptimizeInputPath("");
@@ -663,8 +917,7 @@ export function StrategyWorkbench() {
           strategy,
         }),
       });
-      setReplay(data.replay);
-      setNotice("Replay finished.");
+      setNotice(`Replay finished for ${data.replay.hands.toLocaleString()} hands.`);
     } catch (replayError) {
       setError(replayError instanceof Error ? replayError.message : "Replay failed.");
     } finally {
@@ -731,42 +984,60 @@ export function StrategyWorkbench() {
     });
   }
 
-  function handleProbabilityChange(actionName: string, value: string) {
-    if (!strategy || !selectedInfoSet) {
+  function handleActionProbabilitiesChange(
+    infoSetKey: string,
+    actionProbabilities: ActionProbabilityEntry[],
+  ) {
+    if (!strategy) {
       return;
     }
 
-    const actionIndex = selectedInfoSet.actions.findIndex(
-      (action) => action.name === actionName,
-    );
-    if (actionIndex === -1) {
+    const nextStrategy = setActionProbabilities(strategy, infoSetKey, actionProbabilities);
+    const changed = findInfoSet(nextStrategy, infoSetKey);
+    if (!changed) {
       return;
     }
-
-    const nextStrategy = setActionProbability(
-      strategy,
-      selectedInfoSet.key,
-      actionIndex,
-      Number(value) / 100,
-    );
 
     startTransition(() => {
       setStrategy(nextStrategy);
       setDirty(true);
+      setSelectedInfoSetKey(infoSetKey);
     });
   }
 
-  function handleLockedChange(locked: boolean) {
-    if (!strategy || !selectedInfoSet) {
+  function handleInfoSetLockChange(infoSetKey: string, locked: boolean) {
+    if (!strategy) {
       return;
     }
 
-    const nextStrategy = setInfoSetLocked(strategy, selectedInfoSet.key, locked);
+    const nextStrategy = setInfoSetLocked(strategy, infoSetKey, locked);
+    setStrategy(nextStrategy);
+    setDirty(true);
+    setSelectedInfoSetKey(infoSetKey);
+  }
 
-    startTransition(() => {
-      setStrategy(nextStrategy);
-      setDirty(true);
-    });
+  function handleResetInfoSet(infoSetKey: string) {
+    if (!strategy || !baselineStrategy) {
+      return;
+    }
+
+    const original = findInfoSet(baselineStrategy, infoSetKey);
+    if (!original) {
+      return;
+    }
+
+    const nextStrategy = setActionProbabilities(
+      strategy,
+      infoSetKey,
+      original.actions.map((action) => ({
+        name: action.name,
+        probability: action.average_probability,
+      })),
+    );
+
+    setStrategy(nextStrategy);
+    setDirty(true);
+    setSelectedInfoSetKey(infoSetKey);
   }
 
   if (!hasMounted) {
@@ -780,7 +1051,7 @@ export function StrategyWorkbench() {
             <p className="eyebrow">Hold&apos;em Strategy Lab</p>
             <p className="hero-copy">
               Load any saved JSON strategy from this workspace, inspect its decision
-              tree, tune action probabilities with sliders, save a new variant,
+              tree, tune action probabilities by dragging split bars, save a new variant,
               optimize it with another CFR pass, and replay it through the existing
               Rust engine.
             </p>
@@ -891,10 +1162,8 @@ export function StrategyWorkbench() {
 
           <section className="detail-stack">
             <div className="empty-panel">
-              Loading selected information set...
+              Loading range matrix...
             </div>
-            <div className="empty-panel">Loading range matrix...</div>
-            <div className="empty-panel">Loading replay panel...</div>
           </section>
         </section>
       </main>
@@ -911,7 +1180,7 @@ export function StrategyWorkbench() {
           <p className="eyebrow">Hold&apos;em Strategy Lab</p>
           <p className="hero-copy">
             Load any saved JSON strategy from this workspace, inspect its decision
-            tree, tune action probabilities with sliders, save a new variant,
+            tree, tune action probabilities by dragging split bars, save a new variant,
             optimize it with another CFR pass, and replay it through the existing
             Rust engine.
           </p>
@@ -1076,9 +1345,11 @@ export function StrategyWorkbench() {
         </div>
       </section>
 
-      {(error || notice || loading || isPending) && (
+      {(error || notice || loading || (isPending && !isDraggingSplit)) && (
         <section className={`status-strip ${error ? "status-strip-error" : ""}`}>
-          {error ?? notice ?? (loading || isPending ? "Working..." : null)}
+          {error ??
+            notice ??
+            (loading || (isPending && !isDraggingSplit) ? "Working..." : null)}
         </section>
       )}
 
@@ -1115,7 +1386,7 @@ export function StrategyWorkbench() {
           <div className="tree-scroll">
             {strategy && filteredTree.length > 0 ? (
               filteredTree.map((node) => (
-                <DecisionTreeNode
+            <DecisionTreeNode
                   key={node.id}
                   node={node}
                   strategy={strategy}
@@ -1125,10 +1396,15 @@ export function StrategyWorkbench() {
                   selectedGroupId={selectedGroupId}
                   selectedInfoSetKey={selectedInfoSetKey}
                   onToggleNode={handleToggleNode}
-                  onSelectGroup={handleGroupSelection}
-                  onSelectInfoSet={handleInfoSetSelection}
-                  showCards={showCardsAndPercentages}
-                />
+              onSelectGroup={handleGroupSelection}
+              onSelectInfoSet={handleInfoSetSelection}
+              onSetActionProbabilities={handleActionProbabilitiesChange}
+              onSplitDrag={setIsDraggingSplit}
+              onToggleLock={handleInfoSetLockChange}
+              onResetInfoSet={handleResetInfoSet}
+              baselineStrategy={baselineStrategy}
+              showCards={showCardsAndPercentages}
+            />
               ))
             ) : (
               <div className="empty-panel">
@@ -1153,93 +1429,15 @@ export function StrategyWorkbench() {
                 setSelectedGroupId(selectedGroup.id);
                 setSelectedInfoSetKey(infoSetKey);
               }}
+              onSetActionProbabilities={handleActionProbabilitiesChange}
+              onSplitDrag={setIsDraggingSplit}
+              onToggleLock={handleInfoSetLockChange}
+              onResetInfoSet={handleResetInfoSet}
+              baselineStrategy={baselineStrategy}
               showRegrets={showRegretValues}
               onToggleRegrets={setShowRegretValues}
             />
           ) : null}
-
-          <div className="panel">
-            <div className="panel-heading">
-              <div>
-                <h2>Selected Information Set</h2>
-                <p>
-                  {selectedInfoSet
-                    ? `${describePlayer(selectedInfoSet.player, strategy?.players ?? [])} • ${selectedInfoSet.key}`
-                    : "Choose a leaf in the tree or any matrix cell."}
-                </p>
-              </div>
-              {selectedInfoSet && (
-                <div className="panel-heading-controls">
-                  <span className={`pill ${selectedInfoSet.locked ? "pill-locked" : ""}`}>
-                    {selectedInfoSet.locked
-                      ? "Locked during optimize"
-                      : "Editable during optimize"}
-                  </span>
-                  <span className="pill">
-                    {selectedInfoSet.visits.toLocaleString()} trainer visits
-                  </span>
-                  <label className="matrix-toggle">
-                    <span>Lock infoset</span>
-                    <SwitchToggle
-                      checked={selectedInfoSet.locked}
-                      onToggle={handleLockedChange}
-                    />
-                  </label>
-                </div>
-              )}
-            </div>
-
-            {selectedInfoSet ? (
-              <div className="slider-stack">
-                {selectedInfoSet.locked ? (
-                  <div className="locked-banner">
-                    CFR optimize will keep this infoset&apos;s current action mix fixed.
-                  </div>
-                ) : null}
-                {sortActionsLeastToMostAggressive(selectedInfoSet.actions).map((action) => (
-                  <label
-                    key={action.name}
-                    className={`slider-card ${selectedInfoSet.locked ? "slider-card-locked" : ""}`}
-                  >
-                    <div className="slider-head">
-                      <span
-                        className="action-dot"
-                        style={{ backgroundColor: actionTone(action.name) }}
-                      />
-                      <span className="slider-title">{action.name}</span>
-                      <span className="slider-value">
-                        {formatPercent(action.average_probability)}
-                      </span>
-                    </div>
-                    <input
-                      className="probability-slider"
-                      type="range"
-                      min="0"
-                      max="100"
-                      step="0.1"
-                      value={(action.average_probability * 100).toFixed(1)}
-                      onChange={(event) =>
-                        handleProbabilityChange(action.name, event.target.value)
-                      }
-                    />
-                    <div className="slider-foot">
-                      <span>Normalized probability</span>
-                      <span>
-                        Regret {action.cumulative_regret >= 0 ? "+" : ""}
-                        {action.cumulative_regret.toFixed(2)}
-                      </span>
-                    </div>
-                  </label>
-                ))}
-              </div>
-            ) : (
-              <div className="empty-panel">
-                The slider editor appears once you select a concrete card node.
-              </div>
-            )}
-          </div>
-
-          <ReplayPanel replay={replay} />
         </section>
       </section>
     </main>

@@ -677,6 +677,11 @@ button {
   width: 4.75rem;
 }
 
+.decision-table thead th:last-child,
+.decision-actions-buttons-cell {
+  width: 7.4rem;
+}
+
 .decision-row-selected {
   background: rgba(45, 124, 105, 0.05);
 }
@@ -733,6 +738,124 @@ button {
 
 .decision-table-compact .decision-actions-cell {
   padding: 0.55rem 0.7rem;
+}
+
+.decision-actions-buttons-cell {
+  padding: 0.8rem 1rem;
+  vertical-align: middle;
+  text-align: center;
+}
+
+.decision-table-compact .decision-actions-buttons-cell {
+  padding: 0.55rem 0.7rem;
+}
+
+.decision-actions-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 100%;
+}
+
+.decision-action-btn {
+  width: 2.35rem;
+  height: 2.35rem;
+  min-width: 0;
+  aspect-ratio: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(16, 32, 25, 0.18);
+  border-radius: 0.82rem;
+  background: rgba(255, 251, 243, 0.98);
+  color: #1f3a2f;
+  line-height: 1;
+  font-size: 1rem;
+  cursor: pointer;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.58),
+    0 0.22rem 0.6rem rgba(16, 32, 25, 0.07);
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.decision-action-btn:not(:disabled):hover {
+  background: rgba(248, 242, 228, 0.95);
+  border-color: rgba(45, 124, 105, 0.35);
+  transform: translateY(-1px);
+}
+
+.decision-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.decision-action-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(45, 124, 105, 0.2);
+}
+
+.decision-action-icon {
+  width: 1.08rem;
+  height: 1.08rem;
+}
+
+.decision-table-compact .decision-action-btn {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.72rem;
+}
+
+.decision-action-btn-lock-active {
+  border-color: rgba(180, 97, 40, 0.34);
+  background: linear-gradient(180deg, rgba(254, 244, 235, 0.98), rgba(246, 223, 204, 0.96));
+  color: #a04b18;
+}
+
+.decision-action-btn-lock-active:not(:disabled):hover {
+  border-color: rgba(180, 97, 40, 0.48);
+  background: linear-gradient(180deg, rgba(255, 240, 226, 1), rgba(244, 215, 190, 0.98));
+}
+
+.decision-action-btn-lock-inactive {
+  border-color: rgba(45, 124, 105, 0.28);
+  background: linear-gradient(180deg, rgba(244, 252, 249, 0.98), rgba(224, 243, 236, 0.96));
+  color: #1e6f5d;
+}
+
+.decision-action-btn-lock-inactive:not(:disabled):hover {
+  border-color: rgba(45, 124, 105, 0.42);
+  background: linear-gradient(180deg, rgba(238, 250, 245, 1), rgba(212, 239, 229, 0.98));
+}
+
+.decision-action-btn-reset-active {
+  border-color: rgba(41, 95, 82, 0.3);
+  background: linear-gradient(180deg, rgba(242, 248, 246, 0.98), rgba(220, 235, 230, 0.97));
+  color: #204f44;
+}
+
+.decision-action-btn-reset-active:not(:disabled):hover {
+  border-color: rgba(41, 95, 82, 0.42);
+  background: linear-gradient(180deg, rgba(235, 245, 242, 1), rgba(209, 229, 221, 0.99));
+}
+
+.decision-action-btn-reset-inactive {
+  border-color: rgba(16, 32, 25, 0.12);
+  background: rgba(255, 251, 243, 0.72);
+  color: rgba(16, 32, 25, 0.36);
+  box-shadow: none;
+}
+
+.decision-action-btn-reset-inactive .decision-action-icon {
+  opacity: 0.82;
 }
 
 .decision-cell-button {
@@ -792,6 +915,7 @@ button {
 
 .decision-bar {
   display: flex;
+  position: relative;
   min-height: 3.25rem;
   overflow: hidden;
   border-radius: 1rem;
@@ -806,6 +930,8 @@ button {
 
 .decision-bar-segment {
   display: flex;
+  box-sizing: border-box;
+  flex: 0 0 auto;
   min-width: 0;
   align-items: center;
   justify-content: center;
@@ -817,12 +943,61 @@ button {
   box-shadow: inset 1px 0 0 rgba(255, 248, 232, 0.55);
 }
 
+.decision-bar-segment-no-divider {
+  box-shadow: none;
+}
+
+.decision-bar-segment-collapsed {
+  padding: 0;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.decision-bar-segment-unlabeled {
+  padding: 0;
+}
+
 .decision-bar-label {
   font-size: 0.8rem;
   font-weight: 700;
   text-transform: capitalize;
   text-align: center;
   text-wrap: balance;
+}
+
+.decision-bar-selected {
+  box-shadow: 0 0 0 2px rgba(45, 124, 105, 0.15);
+}
+
+.decision-bar-boundary {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.7rem;
+  transform: translateX(-50%);
+  border: none;
+  border-radius: 999px;
+  padding: 0;
+  cursor: ew-resize;
+  background: transparent;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.decision-bar-boundary:focus-visible {
+  outline: none;
+}
+
+.decision-bar-boundary:focus-visible .decision-bar-boundary-thumb {
+  box-shadow: 0 0 0 3px rgba(16, 32, 25, 0.2);
+}
+
+.decision-bar-boundary-thumb {
+  width: 0.22rem;
+  min-height: 100%;
+  background: rgba(16, 32, 25, 0.72);
 }
 
 .decision-table-compact .decision-bar-label {
@@ -940,6 +1115,15 @@ button {
   color: var(--lock-text);
   font-size: 0.88rem;
   line-height: 1.5;
+}
+
+.selected-info-set-note {
+  border: 1px dashed var(--line);
+  border-radius: 0.95rem;
+  padding: 0.85rem 1rem;
+  background: rgba(16, 32, 25, 0.04);
+  color: rgba(16, 32, 25, 0.72);
+  font-size: 0.9rem;
 }
 
 @media (max-width: 1100px) {

@@ -432,6 +432,80 @@ export function setActionProbability(
   };
 }
 
+type NamedActionProbability = {
+  name: string;
+  probability: number;
+};
+
+export function setActionProbabilities(
+  strategy: StrategyReport,
+  infoSetKey: string,
+  actionProbabilities: NamedActionProbability[],
+): StrategyReport {
+  if (actionProbabilities.length === 0) {
+    return strategy;
+  }
+
+  const sanitized = actionProbabilities.map((entry) => ({
+    name: entry.name,
+    probability: Math.max(0, Math.min(1, entry.probability)),
+  }));
+
+  const total = sanitized.reduce((sum, entry) => sum + entry.probability, 0);
+  const nextByName =
+    total > 0
+      ? new Map(sanitized.map((entry) => [entry.name, entry.probability / total]))
+      : new Map(sanitized.map((entry) => [entry.name, 0]));
+
+  return {
+    ...strategy,
+    info_sets: strategy.info_sets.map((infoSet) => {
+      if (infoSet.key !== infoSetKey) {
+        return infoSet;
+      }
+
+      if (infoSet.actions.length <= 1) {
+        return {
+          ...infoSet,
+          actions: infoSet.actions.map((action) => ({
+            ...action,
+            average_probability: 1,
+          })),
+        };
+      }
+
+      const fallback = 1 / infoSet.actions.length;
+      const replacementTotal = infoSet.actions.reduce((sum, action) => {
+        const next = nextByName.get(action.name);
+        return next === undefined ? sum : sum + next;
+      }, 0);
+      const normalizedByTotal = fallback;
+      const denominator = replacementTotal > 0 ? replacementTotal : 0;
+
+      return {
+        ...infoSet,
+        actions: infoSet.actions.map((action) => {
+          const next = nextByName.get(action.name);
+          const value =
+            next === undefined ? (total > 0 ? 0 : normalizedByTotal) : next;
+
+          if (denominator > 0) {
+            return {
+              ...action,
+              average_probability: value / denominator,
+            };
+          }
+
+          return {
+            ...action,
+            average_probability: normalizedByTotal,
+          };
+        }),
+      };
+    }),
+  };
+}
+
 export function setInfoSetLocked(
   strategy: StrategyReport,
   infoSetKey: string,
