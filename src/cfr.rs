@@ -17,7 +17,11 @@
 //! 3. `InfoSet::current_strategy`, which turns regret into a policy.
 //! 4. [`CfrTrainer::export_average_strategy`], which exposes the converged result.
 
-use std::collections::{BTreeMap, btree_map::Entry};
+use std::{
+    collections::{BTreeMap, btree_map::Entry},
+    error::Error,
+    fmt,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -162,6 +166,94 @@ pub struct ActionReport {
     pub cumulative_regret: f64,
 }
 
+/// Errors when seeding a trainer from a saved strategy report.
+#[derive(Debug)]
+pub enum StrategyImportError {
+    GameMismatch {
+        expected: String,
+        found: String,
+    },
+    DuplicateInfoSet {
+        key: String,
+    },
+    MissingInfoSet {
+        key: String,
+    },
+    UnexpectedInfoSet {
+        key: String,
+    },
+    PlayerMismatch {
+        key: String,
+        expected: usize,
+        found: usize,
+    },
+    ActionListMismatch {
+        key: String,
+        expected: Vec<String>,
+        found: Vec<String>,
+    },
+    InvalidProbability {
+        key: String,
+        action: String,
+        value: f64,
+    },
+    EmptyStrategy {
+        key: String,
+    },
+}
+
+impl fmt::Display for StrategyImportError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::GameMismatch { expected, found } => {
+                write!(
+                    f,
+                    "strategy file is for game '{found}', expected '{expected}'"
+                )
+            }
+            Self::DuplicateInfoSet { key } => {
+                write!(
+                    f,
+                    "strategy file contains duplicate information-set key: {key}"
+                )
+            }
+            Self::MissingInfoSet { key } => {
+                write!(f, "strategy file is missing information set: {key}")
+            }
+            Self::UnexpectedInfoSet { key } => {
+                write!(f, "strategy file contains unknown information set: {key}")
+            }
+            Self::PlayerMismatch {
+                key,
+                expected,
+                found,
+            } => write!(
+                f,
+                "strategy file stores player {found} for {key}, expected player {expected}"
+            ),
+            Self::ActionListMismatch {
+                key,
+                expected,
+                found,
+            } => write!(
+                f,
+                "strategy file action list for {key} does not match the game tree: expected {:?}, found {:?}",
+                expected, found
+            ),
+            Self::InvalidProbability { key, action, value } => write!(
+                f,
+                "strategy file contains invalid weight {value} for action '{action}' in {key}"
+            ),
+            Self::EmptyStrategy { key } => write!(
+                f,
+                "strategy file has no positive action weight for information set: {key}"
+            ),
+        }
+    }
+}
+
+impl Error for StrategyImportError {}
+
 /// Reusable CFR engine.
 ///
 /// The trainer owns both the game definition and the mutable information-set
@@ -178,6 +270,83 @@ impl<G: ExtensiveGame> CfrTrainer<G> {
             game,
             info_sets: BTreeMap::new(),
         }
+    }
+
+    /// Construct a trainer seeded from the probabilities stored in a strategy report.
+    ///
+    /// The report's action probabilities become both the starting policy and the
+    /// initial average strategy. This makes "optimize an edited strategy" behave
+    /// the way users expect: the next CFR pass starts from the edited mix instead
+    /// of from stale cumulative regret totals saved earlier.
+    pub fn from_strategy_report(
+        game: G,
+        report: &StrategyReport,
+    ) -> Result<Self, StrategyImportError> {
+        let mut trainer = Self::new(game);
+
+        if report.game != trainer.game.name() {
+            return Err(StrategyImportError::GameMismatch {
+                expected: trainer.game.name().to_string(),
+                found: report.game.clone(),
+            });
+        }
+
+        trainer.initialize_info_sets();
+
+        let mut imported_info_sets = BTreeMap::new();
+        for info_set in &report.info_sets {
+            if imported_info_sets
+                .insert(info_set.key.clone(), info_set)
+                .is_some()
+            {
+                return Err(StrategyImportError::DuplicateInfoSet {
+                    key: info_set.key.clone(),
+                });
+            }
+        }
+
+        for (key, info_set) in &mut trainer.info_sets {
+            let imported = imported_info_sets
+                .remove(key)
+                .ok_or_else(|| StrategyImportError::MissingInfoSet { key: key.clone() })?;
+
+            if imported.player != info_set.player {
+                return Err(StrategyImportError::PlayerMismatch {
+                    key: key.clone(),
+                    expected: info_set.player,
+                    found: imported.player,
+                });
+            }
+
+            let imported_action_labels: Vec<String> = imported
+                .actions
+                .iter()
+                .map(|action| action.name.clone())
+                .collect();
+            if imported_action_labels != info_set.action_labels {
+                return Err(StrategyImportError::ActionListMismatch {
+                    key: key.clone(),
+                    expected: info_set.action_labels.clone(),
+                    found: imported_action_labels,
+                });
+            }
+
+            let probabilities = normalized_imported_probabilities(imported)?;
+            let strategy_mass = imported.visits.max(1) as f64;
+
+            info_set.regret_sum = probabilities.clone();
+            info_set.strategy_sum = probabilities
+                .iter()
+                .map(|probability| probability * strategy_mass)
+                .collect();
+            info_set.visits = imported.visits;
+        }
+
+        if let Some((key, _)) = imported_info_sets.iter().next() {
+            return Err(StrategyImportError::UnexpectedInfoSet { key: key.clone() });
+        }
+
+        Ok(trainer)
     }
 
     /// Run `iterations` full CFR passes over the game tree.
@@ -368,6 +537,37 @@ impl<G: ExtensiveGame> CfrTrainer<G> {
         }
     }
 
+    fn initialize_info_sets(&mut self) {
+        let root = self.game.initial_state();
+        self.visit_info_sets(root);
+    }
+
+    fn visit_info_sets(&mut self, state: G::State) {
+        match self.game.node(&state) {
+            GameNode::Terminal { .. } => {}
+            GameNode::Chance { outcomes } => {
+                for outcome in outcomes {
+                    self.visit_info_sets(outcome.next_state);
+                }
+            }
+            GameNode::Decision {
+                player,
+                info_set_key,
+                actions,
+            } => {
+                let action_labels: Vec<String> = actions
+                    .iter()
+                    .map(|entry| self.game.action_label(&entry.action))
+                    .collect();
+                self.ensure_info_set(&info_set_key, player, &action_labels);
+
+                for action_entry in actions {
+                    self.visit_info_sets(action_entry.next_state);
+                }
+            }
+        }
+    }
+
     /// Evaluate the learned average strategy profile instead of the current regret
     /// matched strategy. This is what most developers want to inspect.
     ///
@@ -414,4 +614,36 @@ impl<G: ExtensiveGame> CfrTrainer<G> {
             }
         }
     }
+}
+
+fn normalized_imported_probabilities(
+    info_set: &InfoSetReport,
+) -> Result<Vec<f64>, StrategyImportError> {
+    let mut weights = Vec::with_capacity(info_set.actions.len());
+
+    for action in &info_set.actions {
+        let value = action.average_probability;
+        if !value.is_finite() || value < 0.0 {
+            return Err(StrategyImportError::InvalidProbability {
+                key: info_set.key.clone(),
+                action: action.name.clone(),
+                value,
+            });
+        }
+
+        weights.push(value);
+    }
+
+    let total: f64 = weights.iter().sum();
+    if total <= 0.0 {
+        return Err(StrategyImportError::EmptyStrategy {
+            key: info_set.key.clone(),
+        });
+    }
+
+    for weight in &mut weights {
+        *weight /= total;
+    }
+
+    Ok(weights)
 }

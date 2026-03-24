@@ -53,6 +53,11 @@ type ReplayResponse = {
   error?: string;
 };
 
+type OptimizeResponse = {
+  path: string;
+  error?: string;
+};
+
 async function getJson<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
   const response = await fetch(input, {
     ...init,
@@ -452,6 +457,9 @@ export function StrategyWorkbench() {
   const [strategy, setStrategy] = useState<StrategyReport | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [savePath, setSavePath] = useState("");
+  const [optimizeInputPath, setOptimizeInputPath] = useState("");
+  const [optimizeOutputPath, setOptimizeOutputPath] = useState("");
+  const [optimizeIterations, setOptimizeIterations] = useState("100000");
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedInfoSetKey, setSelectedInfoSetKey] = useState<string | null>(null);
   const [expandedNodeIds, setExpandedNodeIds] = useState<Set<string>>(new Set());
@@ -504,6 +512,9 @@ export function StrategyWorkbench() {
           setStrategy(data.strategy);
           setSelectedPath(path);
           setSavePath(path);
+          setOptimizeInputPath(path);
+          setOptimizeOutputPath(path);
+          setOptimizeIterations((current) => current || data.strategy.iterations.toString());
           setExpandedNodeIds(new Set(rootId ? [rootId] : []));
           setReplay(null);
           setDirty(false);
@@ -538,6 +549,9 @@ export function StrategyWorkbench() {
           setStrategy(null);
           setSelectedPath(null);
           setSavePath("");
+          setOptimizeInputPath("");
+          setOptimizeOutputPath("");
+          setOptimizeIterations("100000");
         }
       } catch (loadError) {
         setError(loadError instanceof Error ? loadError.message : "Failed to load files.");
@@ -591,8 +605,8 @@ export function StrategyWorkbench() {
         }),
       });
 
-      setNotice(`Saved to ${data.path}`);
       await refreshFiles(data.path);
+      setNotice(`Saved to ${data.path}`);
       setDirty(false);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Failed to save strategy.");
@@ -623,6 +637,38 @@ export function StrategyWorkbench() {
       setNotice("Replay finished.");
     } catch (replayError) {
       setError(replayError instanceof Error ? replayError.message : "Replay failed.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleOptimize() {
+    if (!strategy) {
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    setNotice(null);
+
+    try {
+      const data = await getJson<OptimizeResponse>("/api/optimize", {
+        method: "POST",
+        body: JSON.stringify({
+          inputPath: optimizeInputPath,
+          outputPath: optimizeOutputPath,
+          iterations: Number(optimizeIterations),
+          strategy,
+        }),
+      });
+
+      await refreshFiles(data.path);
+      setNotice(`Optimized and reloaded ${data.path}`);
+      setDirty(false);
+    } catch (optimizeError) {
+      setError(
+        optimizeError instanceof Error ? optimizeError.message : "Optimization failed.",
+      );
     } finally {
       setLoading(false);
     }
@@ -691,8 +737,9 @@ export function StrategyWorkbench() {
             <p className="eyebrow">Hold&apos;em Strategy Lab</p>
             <p className="hero-copy">
               Load any saved JSON strategy from this workspace, inspect its decision
-              tree, tune action probabilities with sliders, save a new variant, and
-              replay it through the existing Rust engine.
+              tree, tune action probabilities with sliders, save a new variant,
+              optimize it with another CFR pass, and replay it through the existing
+              Rust engine.
             </p>
           </div>
           <div className="hero-metrics">
@@ -756,6 +803,35 @@ export function StrategyWorkbench() {
               Replay Current Strategy
             </button>
           </div>
+
+          <div className="panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Optimize</h2>
+                <p>Run CFR from the currently edited strategy and overwrite the file.</p>
+              </div>
+            </div>
+            <label className="field">
+              <span className="field-label">Input path</span>
+              <input className="text-field" value="" readOnly />
+            </label>
+            <label className="field">
+              <span className="field-label">Output path</span>
+              <input className="text-field" value="" readOnly />
+            </label>
+            <label className="field-label" htmlFor="optimize-iterations-loading">
+              Iterations
+            </label>
+            <input
+              id="optimize-iterations-loading"
+              className="text-field"
+              value="100000"
+              readOnly
+            />
+            <button className="primary-button" type="button" disabled>
+              Optimize Current Strategy
+            </button>
+          </div>
         </section>
 
         <section className="main-grid">
@@ -792,8 +868,9 @@ export function StrategyWorkbench() {
           <p className="eyebrow">Hold&apos;em Strategy Lab</p>
           <p className="hero-copy">
             Load any saved JSON strategy from this workspace, inspect its decision
-            tree, tune action probabilities with sliders, save a new variant, and
-            replay it through the existing Rust engine.
+            tree, tune action probabilities with sliders, save a new variant,
+            optimize it with another CFR pass, and replay it through the existing
+            Rust engine.
           </p>
         </div>
         <div className="hero-metrics">
@@ -906,6 +983,52 @@ export function StrategyWorkbench() {
             disabled={!strategy || loading}
           >
             Replay Current Strategy
+          </button>
+        </div>
+
+        <div className="panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Optimize</h2>
+              <p>Run CFR from the currently edited strategy, save it, and reload it.</p>
+            </div>
+            <span className="pill">Starts from current mix</span>
+          </div>
+          <label className="field">
+            <span className="field-label">Input path</span>
+            <input
+              className="text-field"
+              value={optimizeInputPath}
+              onChange={(event) => setOptimizeInputPath(event.target.value)}
+              placeholder="artifacts/kuhn_strategy.json"
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">Output path</span>
+            <input
+              className="text-field"
+              value={optimizeOutputPath}
+              onChange={(event) => setOptimizeOutputPath(event.target.value)}
+              placeholder="artifacts/kuhn_strategy.json"
+            />
+          </label>
+          <label className="field-label" htmlFor="optimize-iterations">
+            Iterations
+          </label>
+          <input
+            id="optimize-iterations"
+            className="text-field"
+            value={optimizeIterations}
+            onChange={(event) => setOptimizeIterations(event.target.value)}
+            inputMode="numeric"
+          />
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => void handleOptimize()}
+            disabled={!strategy || !optimizeInputPath || !optimizeOutputPath || loading}
+          >
+            Optimize Current Strategy
           </button>
         </div>
       </section>

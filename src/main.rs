@@ -33,10 +33,28 @@ struct TrainArgs {
     output: PathBuf,
 }
 
+/// Continue CFR from a saved strategy file and export the refreshed result.
+#[derive(Debug, ClapArgs)]
+struct OptimizeArgs {
+    /// Input JSON strategy file path.
+    #[arg(long)]
+    input: PathBuf,
+
+    /// Number of additional full CFR iterations to run.
+    #[arg(long, default_value_t = 100_000)]
+    iterations: usize,
+
+    /// Output JSON file path. Defaults to overwriting the input file.
+    #[arg(long)]
+    output: Option<PathBuf>,
+}
+
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Train a Kuhn poker strategy and export it as JSON.
     Train(TrainArgs),
+    /// Continue CFR from a saved JSON strategy and export the refreshed result.
+    Optimize(OptimizeArgs),
     /// Load a saved JSON strategy and replay it for N sampled hands.
     Replay(ReplayArgs),
 }
@@ -72,6 +90,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     match cli.command {
         Command::Train(args) => run_training(args),
+        Command::Optimize(args) => run_optimize(args),
         Command::Replay(args) => run_replay(args),
     }
 }
@@ -103,6 +122,44 @@ fn run_training(args: TrainArgs) -> Result<(), Box<dyn Error>> {
     println!("Iterations: {}", report.iterations);
     println!("Expected utilities: {:?}", report.expected_utilities);
     println!("Strategy report written to: {}", args.output.display());
+
+    Ok(())
+}
+
+fn run_optimize(args: OptimizeArgs) -> Result<(), Box<dyn Error>> {
+    if args.iterations == 0 {
+        return Err("iterations must be greater than zero".into());
+    }
+
+    let output_path = args.output.unwrap_or_else(|| args.input.clone());
+    let json = fs::read_to_string(&args.input)?;
+    let report: StrategyReport = serde_json::from_str(&json)?;
+
+    let mut trainer = CfrTrainer::from_strategy_report(KuhnPoker, &report)?;
+    trainer.train(args.iterations);
+
+    let total_iterations = report.iterations.saturating_add(args.iterations);
+    let optimized_report = trainer.export_average_strategy(total_iterations);
+    let optimized_json = serde_json::to_string_pretty(&optimized_report)?;
+
+    if let Some(parent) = output_path
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+    {
+        fs::create_dir_all(parent)?;
+    }
+
+    fs::write(&output_path, optimized_json)?;
+
+    println!("Game: {}", optimized_report.game);
+    println!("Input strategy: {}", args.input.display());
+    println!("Additional iterations: {}", args.iterations);
+    println!("Total iterations: {}", optimized_report.iterations);
+    println!(
+        "Expected utilities: {:?}",
+        optimized_report.expected_utilities
+    );
+    println!("Optimized strategy written to: {}", output_path.display());
 
     Ok(())
 }

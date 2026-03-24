@@ -30,6 +30,14 @@ async function readStrategyFile(absolutePath: string): Promise<StrategyReport | 
   }
 }
 
+function normalizeStrategyPath(relativePath: string): string {
+  const requestedPath = relativePath.trim().endsWith(".json")
+    ? relativePath.trim()
+    : `${relativePath.trim()}.json`;
+  const absolutePath = resolveWorkspacePath(requestedPath);
+  return normalizeRelativePath(toWorkspaceRelativePath(absolutePath));
+}
+
 async function walkJsonFiles(directory: string, output: string[]): Promise<void> {
   const entries = await fs.readdir(directory, { withFileTypes: true });
 
@@ -94,18 +102,16 @@ export async function saveStrategy(
   relativePath: string,
   strategy: StrategyReport,
 ): Promise<string> {
-  const requestedPath = relativePath.trim().endsWith(".json")
-    ? relativePath.trim()
-    : `${relativePath.trim()}.json`;
-  const absolutePath = resolveWorkspacePath(requestedPath);
+  const normalizedPath = normalizeStrategyPath(relativePath);
+  const absolutePath = resolveWorkspacePath(normalizedPath);
 
   await fs.mkdir(path.dirname(absolutePath), { recursive: true });
   await fs.writeFile(absolutePath, `${JSON.stringify(strategy, null, 2)}\n`, "utf8");
 
-  return normalizeRelativePath(toWorkspaceRelativePath(absolutePath));
+  return normalizedPath;
 }
 
-async function replayExecutable(): Promise<{ command: string; argsPrefix: string[] }> {
+async function rustExecutable(): Promise<{ command: string; argsPrefix: string[] }> {
   const root = workspaceRoot();
   const compiledBinary = path.join(root, "target", "release", "holdem-cfr-kuhn");
 
@@ -128,7 +134,7 @@ export async function replayStrategy(
   const root = workspaceRoot();
   const tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "kuhn-strategy-"));
   const tempPath = path.join(tempDirectory, "strategy.json");
-  const { command, argsPrefix } = await replayExecutable();
+  const { command, argsPrefix } = await rustExecutable();
 
   await fs.writeFile(tempPath, JSON.stringify(strategy, null, 2), "utf8");
 
@@ -157,4 +163,38 @@ export async function replayStrategy(
   } finally {
     await fs.rm(tempDirectory, { recursive: true, force: true });
   }
+}
+
+export async function optimizeStrategy(
+  strategy: StrategyReport,
+  inputPath: string,
+  outputPath: string,
+  iterations: number,
+): Promise<string> {
+  const root = workspaceRoot();
+  const normalizedInputPath = await saveStrategy(inputPath, strategy);
+  const normalizedOutputPath = normalizeStrategyPath(outputPath);
+  const absoluteInputPath = resolveWorkspacePath(normalizedInputPath);
+  const absoluteOutputPath = resolveWorkspacePath(normalizedOutputPath);
+  const { command, argsPrefix } = await rustExecutable();
+
+  await execFileAsync(
+    command,
+    [
+      ...argsPrefix,
+      "optimize",
+      "--input",
+      absoluteInputPath,
+      "--iterations",
+      String(iterations),
+      "--output",
+      absoluteOutputPath,
+    ],
+    {
+      cwd: root,
+      maxBuffer: 10 * 1024 * 1024,
+    },
+  );
+
+  return normalizedOutputPath;
 }
