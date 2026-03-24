@@ -46,6 +46,7 @@ struct InfoSet {
     regret_sum: Vec<f64>,
     strategy_sum: Vec<f64>,
     visits: usize,
+    locked: bool,
 }
 
 impl InfoSet {
@@ -59,6 +60,7 @@ impl InfoSet {
             regret_sum: vec![0.0; action_count],
             strategy_sum: vec![0.0; action_count],
             visits: 0,
+            locked: false,
         }
     }
 
@@ -151,6 +153,9 @@ pub struct InfoSetReport {
     pub player: usize,
     /// Number of times the recursive trainer touched this information set.
     pub visits: usize,
+    /// When true, CFR optimize keeps the current action weights fixed.
+    #[serde(default)]
+    pub locked: bool,
     /// Strategy and regret details for each legal action.
     pub actions: Vec<ActionReport>,
 }
@@ -340,6 +345,7 @@ impl<G: ExtensiveGame> CfrTrainer<G> {
                 .map(|probability| probability * strategy_mass)
                 .collect();
             info_set.visits = imported.visits;
+            info_set.locked = imported.locked;
         }
 
         if let Some((key, _)) = imported_info_sets.iter().next() {
@@ -392,6 +398,7 @@ impl<G: ExtensiveGame> CfrTrainer<G> {
                     key: key.clone(),
                     player: info_set.player,
                     visits: info_set.visits,
+                    locked: info_set.locked,
                     actions,
                 }
             })
@@ -451,21 +458,23 @@ impl<G: ExtensiveGame> CfrTrainer<G> {
 
                 self.ensure_info_set(&info_set_key, player, &action_labels);
 
-                let strategy = {
+                let (strategy, locked) = {
                     let info_set = self
                         .info_sets
                         .get(&info_set_key)
                         .expect("information set must exist after ensure");
-                    info_set.current_strategy()
+                    (info_set.current_strategy(), info_set.locked)
                 };
 
                 // The average strategy should be weighted by how often the acting
                 // player actually reaches this information set.
-                let realization_weight = chance_reach * reach_probs[player];
-                self.info_sets
-                    .get_mut(&info_set_key)
-                    .expect("information set must exist after ensure")
-                    .accumulate_strategy(&strategy, realization_weight);
+                if !locked {
+                    let realization_weight = chance_reach * reach_probs[player];
+                    self.info_sets
+                        .get_mut(&info_set_key)
+                        .expect("information set must exist after ensure")
+                        .accumulate_strategy(&strategy, realization_weight);
+                }
 
                 let mut action_utilities = Vec::with_capacity(actions.len());
                 let mut node_utility = vec![0.0; self.game.num_players()];
@@ -509,7 +518,9 @@ impl<G: ExtensiveGame> CfrTrainer<G> {
                     .get_mut(&info_set_key)
                     .expect("information set must exist after ensure");
                 info_set.visits += 1;
-                info_set.add_regrets(&regret_deltas);
+                if !info_set.locked {
+                    info_set.add_regrets(&regret_deltas);
+                }
 
                 node_utility
             }
@@ -646,4 +657,96 @@ fn normalized_imported_probabilities(
     }
 
     Ok(weights)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CfrTrainer, StrategyReport};
+    use crate::games::kuhn::KuhnPoker;
+
+    fn set_pure_strategy(report: &mut StrategyReport, info_set_index: usize, action_index: usize) {
+        let action_count = report.info_sets[info_set_index].actions.len();
+        for (index, action) in report.info_sets[info_set_index]
+            .actions
+            .iter_mut()
+            .enumerate()
+        {
+            action.average_probability = if index == action_index { 1.0 } else { 0.0 };
+        }
+        assert!(action_index < action_count, "action index must be valid");
+    }
+
+    #[test]
+    fn deserializing_strategy_without_locked_defaults_to_false() {
+        let json = r#"
+        {
+          "game": "kuhn_poker",
+          "players": ["player_0", "player_1"],
+          "iterations": 1,
+          "expected_utilities": [0.0, 0.0],
+          "info_sets": [
+            {
+              "key": "player=0|card=J|history=root",
+              "player": 0,
+              "visits": 1,
+              "actions": [
+                {
+                  "name": "check",
+                  "average_probability": 0.5,
+                  "cumulative_regret": 0.0
+                },
+                {
+                  "name": "bet",
+                  "average_probability": 0.5,
+                  "cumulative_regret": 0.0
+                }
+              ]
+            }
+          ]
+        }
+        "#;
+
+        let report: StrategyReport =
+            serde_json::from_str(json).expect("old strategy JSON should remain readable");
+
+        assert!(!report.info_sets[0].locked);
+    }
+
+    #[test]
+    fn locked_infosets_keep_their_action_weights_during_optimization() {
+        let mut baseline_trainer = CfrTrainer::new(KuhnPoker);
+        baseline_trainer.train(1);
+        let mut report = baseline_trainer.export_average_strategy(1);
+
+        report.info_sets[0].locked = true;
+        set_pure_strategy(&mut report, 0, 0);
+        set_pure_strategy(&mut report, 1, 0);
+
+        let locked_key = report.info_sets[0].key.clone();
+        let unlocked_key = report.info_sets[1].key.clone();
+
+        let mut trainer =
+            CfrTrainer::from_strategy_report(KuhnPoker, &report).expect("import should succeed");
+        trainer.train(500);
+
+        let optimized = trainer.export_average_strategy(report.iterations + 500);
+        let locked_info_set = optimized
+            .info_sets
+            .iter()
+            .find(|info_set| info_set.key == locked_key)
+            .expect("locked info set should exist");
+        let unlocked_info_set = optimized
+            .info_sets
+            .iter()
+            .find(|info_set| info_set.key == unlocked_key)
+            .expect("unlocked info set should exist");
+
+        assert!(locked_info_set.locked);
+        assert_eq!(locked_info_set.actions[0].average_probability, 1.0);
+        assert_eq!(locked_info_set.actions[1].average_probability, 0.0);
+        assert!(
+            unlocked_info_set.actions[0].average_probability < 0.999,
+            "unlocked infoset should continue changing under CFR"
+        );
+    }
 }

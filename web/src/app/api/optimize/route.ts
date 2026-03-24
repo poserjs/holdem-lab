@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { optimizeStrategy } from "@/lib/server/strategy-store";
-import { isStrategyReport } from "@/lib/strategy-types";
+import { isStrategyReport, normalizeStrategyReport } from "@/lib/strategy-types";
 
 export async function POST(request: NextRequest) {
   try {
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     }
 
     const path = await optimizeStrategy(
-      candidate.strategy,
+      normalizeStrategyReport(candidate.strategy),
       candidate.inputPath,
       candidate.outputPath,
       iterations,

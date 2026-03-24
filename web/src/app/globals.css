@@ -9,6 +9,9 @@
   --line: rgba(16, 32, 25, 0.12);
   --shadow: 0 20px 60px rgba(5, 22, 17, 0.24);
   --gold: #c79a45;
+  --lock-bg: rgba(194, 101, 45, 0.14);
+  --lock-line: rgba(194, 101, 45, 0.34);
+  --lock-text: #8e481d;
   --tone-hot: #c2652d;
   --tone-cool: #2d7c69;
   --tone-muted: #9d7b58;
@@ -324,6 +327,11 @@ button {
   color: #8e481d;
 }
 
+.pill-locked {
+  background: var(--lock-bg);
+  color: var(--lock-text);
+}
+
 .field-grid {
   display: grid;
   gap: 0.9rem;
@@ -444,6 +452,15 @@ button {
   background: rgba(45, 124, 105, 0.1);
 }
 
+.info-set-button-locked {
+  border-color: var(--lock-line);
+  background: linear-gradient(180deg, rgba(255, 248, 239, 0.9), rgba(246, 229, 213, 0.86));
+}
+
+.info-set-button-active.info-set-button-locked {
+  box-shadow: inset 0 0 0 1px rgba(194, 101, 45, 0.18);
+}
+
 .file-name,
 .tree-node-title {
   display: block;
@@ -543,6 +560,13 @@ button {
   gap: 0.35rem;
 }
 
+.info-set-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
 .info-set-meta {
   color: rgba(16, 32, 25, 0.7);
   font-size: 0.83rem;
@@ -553,6 +577,11 @@ button {
   border-radius: 1rem;
   border: 1px solid var(--line);
   background: rgba(255, 250, 240, 0.68);
+}
+
+.slider-card-locked {
+  border-color: var(--lock-line);
+  background: linear-gradient(180deg, rgba(255, 248, 239, 0.92), rgba(246, 229, 213, 0.8));
 }
 
 .slider-head,
@@ -633,6 +662,14 @@ button {
   background: rgba(45, 124, 105, 0.05);
 }
 
+.decision-row-locked {
+  background: rgba(194, 101, 45, 0.05);
+}
+
+.decision-row-selected.decision-row-locked {
+  background: rgba(194, 101, 45, 0.1);
+}
+
 .decision-card-cell {
   background: rgba(16, 32, 25, 0.03);
 }
@@ -684,8 +721,29 @@ button {
   box-shadow: inset 0 0 0 1px rgba(45, 124, 105, 0.14);
 }
 
+.decision-cell-button-locked {
+  border-color: var(--lock-line);
+  background: linear-gradient(180deg, rgba(255, 249, 242, 0.96), rgba(247, 233, 219, 0.9));
+}
+
+.decision-cell-button-selected.decision-cell-button-locked {
+  box-shadow: inset 0 0 0 1px rgba(194, 101, 45, 0.18);
+}
+
+.decision-cell-button-locked:hover {
+  border-color: rgba(194, 101, 45, 0.4);
+  background: linear-gradient(180deg, rgba(255, 246, 236, 1), rgba(245, 227, 209, 0.94));
+}
+
 .decision-row-body {
   display: grid;
+  gap: 0.5rem;
+}
+
+.decision-summary-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
 }
 
@@ -822,6 +880,16 @@ button {
   border-radius: 1rem;
   border: 1px dashed rgba(16, 32, 25, 0.16);
   background: rgba(255, 250, 240, 0.4);
+}
+
+.locked-banner {
+  padding: 0.85rem 0.95rem;
+  border-radius: 1rem;
+  border: 1px solid var(--lock-line);
+  background: linear-gradient(180deg, rgba(255, 248, 239, 0.92), rgba(246, 229, 213, 0.82));
+  color: var(--lock-text);
+  font-size: 0.88rem;
+  line-height: 1.5;
 }
 
 @media (max-width: 1100px) {

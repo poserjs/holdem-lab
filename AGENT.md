@@ -7,7 +7,8 @@ This repository is a small Rust demo for Kuhn poker using vanilla Counterfactual
 Core responsibilities:
 
 - train an approximate equilibrium strategy for Kuhn poker;
-- export the average strategy as JSON artifacts;
+- export the average strategy as JSON artifacts, including per-infoset `locked`
+  state;
 - replay saved strategy JSON files with a fixed RNG seed and report exact plus sampled outcomes.
 
 Important modules:
@@ -25,6 +26,8 @@ Treat this as a normal Rust project:
 - prefer small, explicit types and straightforward control flow over clever abstractions;
 - preserve the current style of human-readable comments and educational code;
 - keep public JSON structures backward-compatible unless a format change is explicitly intended;
+- preserve the `locked` infoset flag when loading, saving, or optimizing
+  strategies;
 - validate CLI and replay inputs with explicit errors instead of silent fallback behavior;
 - keep changes local and composable rather than rewriting unrelated parts of the demo.
 

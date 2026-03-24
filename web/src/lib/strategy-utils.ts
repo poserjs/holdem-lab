@@ -432,6 +432,19 @@ export function setActionProbability(
   };
 }
 
+export function setInfoSetLocked(
+  strategy: StrategyReport,
+  infoSetKey: string,
+  locked: boolean,
+): StrategyReport {
+  return {
+    ...strategy,
+    info_sets: strategy.info_sets.map((infoSet) =>
+      infoSet.key === infoSetKey ? { ...infoSet, locked } : infoSet,
+    ),
+  };
+}
+
 export function actionTone(action: string): string {
   if (action === "bet" || action === "call") {
     return "var(--tone-hot)";

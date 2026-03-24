@@ -9,7 +9,7 @@ import type {
   StrategyFileEntry,
   StrategyReport,
 } from "@/lib/strategy-types";
-import { isStrategyReport } from "@/lib/strategy-types";
+import { isStrategyReport, normalizeStrategyReport } from "@/lib/strategy-types";
 import {
   isIgnoredDirectory,
   normalizeRelativePath,
@@ -24,7 +24,7 @@ async function readStrategyFile(absolutePath: string): Promise<StrategyReport | 
   try {
     const content = await fs.readFile(absolutePath, "utf8");
     const parsed: unknown = JSON.parse(content);
-    return isStrategyReport(parsed) ? parsed : null;
+    return isStrategyReport(parsed) ? normalizeStrategyReport(parsed) : null;
   } catch {
     return null;
   }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { replayStrategy } from "@/lib/server/strategy-store";
-import { isStrategyReport } from "@/lib/strategy-types";
+import { isStrategyReport, normalizeStrategyReport } from "@/lib/strategy-types";
 
 export async function POST(request: NextRequest) {
   try {
@@ -31,7 +31,11 @@ export async function POST(request: NextRequest) {
       throw new Error("Seed must be a non-negative integer.");
     }
 
-    const replay = await replayStrategy(candidate.strategy, hands, seed);
+    const replay = await replayStrategy(
+      normalizeStrategyReport(candidate.strategy),
+      hands,
+      seed,
+    );
     return NextResponse.json({ replay });
   } catch (error) {
     const message =

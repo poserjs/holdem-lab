@@ -28,6 +28,7 @@ import {
   formatUtility,
   parseInfoSetKey,
   setActionProbability,
+  setInfoSetLocked,
   sortActionsLeastToMostAggressive,
 } from "@/lib/strategy-utils";
 import type { StrategyHistoryTreeNode } from "@/lib/strategy-utils";
@@ -247,13 +248,18 @@ function DecisionTreeNode({
                 return (
                   <button
                     key={infoSetKey}
-                    className={`info-set-button ${selected ? "info-set-button-active" : ""}`}
+                    className={`info-set-button ${selected ? "info-set-button-active" : ""} ${infoSet.locked ? "info-set-button-locked" : ""}`}
                     type="button"
                     onClick={() => onSelectInfoSet(node, infoSetKey)}
                   >
                     <span className="info-set-card">{parsed.card ?? "?"}</span>
                     <span className="info-set-copy">
-                      <span className="info-set-key">{parsed.card ?? "?"}</span>
+                      <span className="info-set-line">
+                        <span className="info-set-key">{parsed.card ?? "?"}</span>
+                        {infoSet.locked ? (
+                          <span className="pill pill-locked">Locked</span>
+                        ) : null}
+                      </span>
                       <span className="info-set-meta">{rowMeta}</span>
                     </span>
                   </button>
@@ -342,16 +348,20 @@ function RangeMatrix({
               const sortedActions = infoSet
                 ? sortActionsLeastToMostAggressive(infoSet.actions)
                 : [];
+              const locked = infoSet?.locked ?? false;
 
               return (
-                <tr key={card} className={selected ? "decision-row-selected" : ""}>
+                <tr
+                  key={card}
+                  className={`${selected ? "decision-row-selected" : ""} ${locked ? "decision-row-locked" : ""}`}
+                >
                   <th scope="row" className="decision-card-cell">
                     <span className="decision-card-pill">{card}</span>
                   </th>
                   <td className="decision-actions-cell">
                     {infoSet ? (
                       <button
-                        className={`decision-cell-button ${selected ? "decision-cell-button-selected" : ""}`}
+                        className={`decision-cell-button ${selected ? "decision-cell-button-selected" : ""} ${locked ? "decision-cell-button-locked" : ""}`}
                         type="button"
                         onClick={() => onSelectInfoSet(infoSet.key)}
                       >
@@ -374,7 +384,10 @@ function RangeMatrix({
                               </span>
                             ))}
                           </span>
-                          <span className="decision-summary">{infoSetMixLabel(infoSet)}</span>
+                          <span className="decision-summary-line">
+                            <span className="decision-summary">{infoSetMixLabel(infoSet)}</span>
+                            {locked ? <span className="pill pill-locked">Locked</span> : null}
+                          </span>
                           {showRegrets ? (
                             <span className="matrix-regrets">
                               {sortedActions
@@ -729,6 +742,19 @@ export function StrategyWorkbench() {
       actionIndex,
       Number(value) / 100,
     );
+
+    startTransition(() => {
+      setStrategy(nextStrategy);
+      setDirty(true);
+    });
+  }
+
+  function handleLockedChange(locked: boolean) {
+    if (!strategy || !selectedInfoSet) {
+      return;
+    }
+
+    const nextStrategy = setInfoSetLocked(strategy, selectedInfoSet.key, locked);
 
     startTransition(() => {
       setStrategy(nextStrategy);
@@ -1119,16 +1145,38 @@ export function StrategyWorkbench() {
                 </p>
               </div>
               {selectedInfoSet && (
-                <span className="pill">
-                  {selectedInfoSet.visits.toLocaleString()} trainer visits
-                </span>
+                <div className="panel-heading-controls">
+                  <span className={`pill ${selectedInfoSet.locked ? "pill-locked" : ""}`}>
+                    {selectedInfoSet.locked
+                      ? "Locked during optimize"
+                      : "Editable during optimize"}
+                  </span>
+                  <span className="pill">
+                    {selectedInfoSet.visits.toLocaleString()} trainer visits
+                  </span>
+                  <label className="matrix-toggle">
+                    <span>Lock infoset</span>
+                    <SwitchToggle
+                      checked={selectedInfoSet.locked}
+                      onToggle={handleLockedChange}
+                    />
+                  </label>
+                </div>
               )}
             </div>
 
             {selectedInfoSet ? (
               <div className="slider-stack">
+                {selectedInfoSet.locked ? (
+                  <div className="locked-banner">
+                    CFR optimize will keep this infoset&apos;s current action mix fixed.
+                  </div>
+                ) : null}
                 {sortActionsLeastToMostAggressive(selectedInfoSet.actions).map((action) => (
-                  <label key={action.name} className="slider-card">
+                  <label
+                    key={action.name}
+                    className={`slider-card ${selectedInfoSet.locked ? "slider-card-locked" : ""}`}
+                  >
                     <div className="slider-head">
                       <span
                         className="action-dot"

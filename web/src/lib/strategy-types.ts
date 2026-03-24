@@ -8,6 +8,7 @@ export type StrategyInfoSetReport = {
   key: string;
   player: number;
   visits: number;
+  locked: boolean;
   actions: StrategyActionReport[];
 };
 
@@ -67,4 +68,14 @@ export function isStrategyReport(value: unknown): value is StrategyReport {
     Array.isArray(candidate.expected_utilities) &&
     Array.isArray(candidate.info_sets)
   );
+}
+
+export function normalizeStrategyReport(strategy: StrategyReport): StrategyReport {
+  return {
+    ...strategy,
+    info_sets: strategy.info_sets.map((infoSet) => ({
+      ...infoSet,
+      locked: infoSet.locked ?? false,
+    })),
+  };
 }
