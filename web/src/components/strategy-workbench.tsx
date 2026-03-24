@@ -21,7 +21,6 @@ import {
   actionTone,
   buildDecisionGroups,
   buildDecisionTree,
-  collectCards,
   describeHistory,
   describePlayer,
   dominantAction,
@@ -286,8 +285,6 @@ function RangeMatrix({
   showRegrets: boolean;
   onToggleRegrets: (checked: boolean) => void;
 }) {
-  const cards = collectCards(strategy);
-
   if (!group) {
     return (
       <div className="empty-panel">
@@ -309,81 +306,88 @@ function RangeMatrix({
     <div className="panel">
       <div className="panel-heading">
         <div>
-          <h2>Range Matrix</h2>
+          <h2>Decision Table</h2>
           <p>
             {describePlayer(group.player, strategy.players)} • {describeHistory(group.history)}
           </p>
         </div>
-        <span className="pill">Auto-scales to {cards.length} x {cards.length}</span>
+        <span className="pill">{rowInfoSets.length} card rows</span>
       </div>
 
-      <div className="matrix-shell">
-        <table className="matrix-table">
+      <div className="decision-table-shell">
+        <table className="decision-table">
           <thead>
             <tr>
-              <th>player 0 / player 1</th>
-              {cards.map((card) => (
-                <th key={card}>{card}</th>
-              ))}
+              <th>Card</th>
+              <th>Action mix</th>
             </tr>
           </thead>
           <tbody>
-            {rowInfoSets.map(({ card, infoSet }) => (
-              <tr key={card}>
-                <th>{card}</th>
-                {cards.map((opponentCard) => {
-                  const blocked = card === opponentCard;
-                  const selected = infoSet?.key === selectedInfoSetKey;
+            {rowInfoSets.map(({ card, infoSet }) => {
+              const selected = infoSet?.key === selectedInfoSetKey;
+              const sortedActions = infoSet
+                ? sortActionsLeastToMostAggressive(infoSet.actions)
+                : [];
 
-                  if (blocked) {
-                    return (
-                      <td key={opponentCard}>
-                        <div className="matrix-cell matrix-cell-blocked">blocked</div>
-                      </td>
-                    );
-                  }
-
-                  if (!infoSet) {
-                    return (
-                      <td key={opponentCard}>
-                        <div className="matrix-cell matrix-cell-empty">n/a</div>
-                      </td>
-                    );
-                  }
-
-                  return (
-                    <td key={opponentCard}>
+              return (
+                <tr key={card} className={selected ? "decision-row-selected" : ""}>
+                  <th scope="row" className="decision-card-cell">
+                    <span className="decision-card-pill">{card}</span>
+                  </th>
+                  <td className="decision-actions-cell">
+                    {infoSet ? (
                       <button
-                        className={`matrix-cell matrix-cell-button ${selected ? "matrix-cell-selected" : ""}`}
+                        className={`decision-cell-button ${selected ? "decision-cell-button-selected" : ""}`}
                         type="button"
                         onClick={() => onSelectInfoSet(infoSet.key)}
                       >
-                        <span className="matrix-dominant">{dominantAction(infoSet)}</span>
-                        <span className="matrix-mix">{infoSetMixLabel(infoSet)}</span>
-                        {showRegrets ? (
-                          <span className="matrix-regrets">
-                            {infoSet.actions
-                              .map(
-                                (action) =>
-                                  `${action.name}: ${formatRegret(action.cumulative_regret)}`,
-                              )
-                              .join(" / ")}
+                        <span className="decision-row-body">
+                          <span className="decision-bar" aria-hidden>
+                            {sortedActions.map((action) => (
+                              <span
+                                key={action.name}
+                                className="decision-bar-segment"
+                                style={{
+                                  width: `${Math.max(action.average_probability * 100, 0)}%`,
+                                  backgroundColor: actionTone(action.name),
+                                }}
+                              >
+                                {action.average_probability >= 0.16 ? (
+                                  <span className="decision-bar-label">
+                                    {action.name} {formatPercent(action.average_probability)}
+                                  </span>
+                                ) : null}
+                              </span>
+                            ))}
                           </span>
-                        ) : null}
+                          <span className="decision-summary">{infoSetMixLabel(infoSet)}</span>
+                          {showRegrets ? (
+                            <span className="matrix-regrets">
+                              {sortedActions
+                                .map(
+                                  (action) =>
+                                    `${action.name}: ${formatRegret(action.cumulative_regret)}`,
+                                )
+                                .join(" / ")}
+                            </span>
+                          ) : null}
+                        </span>
                       </button>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+                    ) : (
+                      <span className="decision-empty">No data for this card.</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
       <p className="panel-note">
-        In Kuhn, each row repeats across opponent columns because the player only
-        observes their own card plus public history. When the game grows to 13 cards,
-        this same grid becomes 13 x 13 automatically.
+        Each row shows the acting player&apos;s private card at the selected node. The
+        split bar allocates space by action probability, so wider sections mean the
+        action is taken more often.
         <label className="matrix-toggle">
           <span>Show regrets</span>
           <SwitchToggle checked={showRegrets} onToggle={onToggleRegrets} />
