@@ -170,6 +170,13 @@ button {
   margin-bottom: 1rem;
 }
 
+.panel-heading-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+}
+
 .panel-heading h2,
 .result-card h3 {
   margin: 0;

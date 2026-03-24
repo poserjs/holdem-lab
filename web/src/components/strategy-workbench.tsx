@@ -23,7 +23,6 @@ import {
   buildDecisionTree,
   describeHistory,
   describePlayer,
-  dominantAction,
   findInfoSet,
   formatPercent,
   formatUtility,
@@ -94,6 +93,14 @@ function infoSetMixLabel(infoSet: StrategyInfoSetReport): string {
 
 function formatRegret(value: number): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}`;
+}
+
+function actionPercent(
+  actions: StrategyInfoSetReport["actions"] | undefined,
+  name: "bet" | "call" | "check",
+): string {
+  const action = actions?.find((item) => item.name === name);
+  return action ? formatPercent(action.average_probability) : "—";
 }
 
 function filterTreeNodes(
@@ -178,6 +185,7 @@ function DecisionTreeNode({
   onToggleNode,
   onSelectGroup,
   onSelectInfoSet,
+  showCards,
 }: {
   node: StrategyHistoryTreeNode;
   strategy: StrategyReport;
@@ -189,6 +197,7 @@ function DecisionTreeNode({
   onToggleNode: (nodeId: string) => void;
   onSelectGroup: (group: StrategyDecisionGroup) => void;
   onSelectInfoSet: (group: StrategyDecisionGroup, infoSetKey: string) => void;
+  showCards: boolean;
 }) {
   const active = selectedGroupId === node.id;
   const isExpanded = forceExpanded || expandedNodeIds.has(node.id);
@@ -223,7 +232,7 @@ function DecisionTreeNode({
 
       {isExpanded ? (
         <div className="tree-node-body">
-          {node.infoSetKeys.length > 0 ? (
+          {showCards && node.infoSetKeys.length > 0 ? (
             <div className="tree-leaf-list">
               {node.infoSetKeys.map((infoSetKey) => {
                 const infoSet = findInfoSet(strategy, infoSetKey);
@@ -232,6 +241,7 @@ function DecisionTreeNode({
                 }
 
                 const parsed = parseInfoSetKey(infoSetKey);
+                const rowMeta = `Bet ${actionPercent(infoSet.actions, "bet")} • Call ${actionPercent(infoSet.actions, "call")} • Check ${actionPercent(infoSet.actions, "check")}`;
                 const selected = selectedInfoSetKey === infoSetKey;
 
                 return (
@@ -243,10 +253,8 @@ function DecisionTreeNode({
                   >
                     <span className="info-set-card">{parsed.card ?? "?"}</span>
                     <span className="info-set-copy">
-                      <span className="info-set-key">{infoSetKey}</span>
-                      <span className="info-set-meta">
-                        {dominantAction(infoSet)} • {infoSetMixLabel(infoSet)}
-                      </span>
+                      <span className="info-set-key">{parsed.card ?? "?"}</span>
+                      <span className="info-set-meta">{rowMeta}</span>
                     </span>
                   </button>
                 );
@@ -267,6 +275,7 @@ function DecisionTreeNode({
               onToggleNode={onToggleNode}
               onSelectGroup={onSelectGroup}
               onSelectInfoSet={onSelectInfoSet}
+              showCards={showCards}
             />
           ))}
         </div>
@@ -464,6 +473,7 @@ export function StrategyWorkbench() {
   const [selectedInfoSetKey, setSelectedInfoSetKey] = useState<string | null>(null);
   const [expandedNodeIds, setExpandedNodeIds] = useState<Set<string>>(new Set());
   const [showRegretValues, setShowRegretValues] = useState(false);
+  const [showCardsAndPercentages, setShowCardsAndPercentages] = useState(true);
   const [hands, setHands] = useState("100000");
   const [seed, setSeed] = useState("7");
   const [replay, setReplay] = useState<ReplayReport | null>(null);
@@ -1046,7 +1056,16 @@ export function StrategyWorkbench() {
               <h2>Decision Tree</h2>
               <p>Navigate by history depth, then drill into specific card nodes.</p>
             </div>
-            <span className="pill">{visibleNodeCount} nodes</span>
+            <div className="panel-heading-controls">
+              <span className="pill">{visibleNodeCount} nodes</span>
+              <label className="matrix-toggle">
+                <span>Show cards</span>
+                <SwitchToggle
+                  checked={showCardsAndPercentages}
+                  onToggle={setShowCardsAndPercentages}
+                />
+              </label>
+            </div>
           </div>
 
           <label className="field-label" htmlFor="tree-filter">
@@ -1075,6 +1094,7 @@ export function StrategyWorkbench() {
                   onToggleNode={handleToggleNode}
                   onSelectGroup={handleGroupSelection}
                   onSelectInfoSet={handleInfoSetSelection}
+                  showCards={showCardsAndPercentages}
                 />
               ))
             ) : (
