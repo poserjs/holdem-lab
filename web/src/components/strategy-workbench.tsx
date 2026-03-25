@@ -10,7 +10,10 @@ import {
   useState,
   useTransition,
 } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+} from "react";
 import { Lock, LockOpen, RotateCcw } from "lucide-react";
 
 import { StrategyFilesPanel } from "@/components/strategy-files-panel";
@@ -69,6 +72,8 @@ type UnsavedChangesPrompt = {
   description: string;
 };
 
+const integerFormatter = new Intl.NumberFormat("en-US");
+
 export type StrategyWorkbenchHandle = {
   confirmNavigateAway: (options: UnsavedChangesPrompt) => Promise<boolean>;
 };
@@ -114,6 +119,10 @@ function formatUtility(value: number): string {
   return `${normalized >= 0 ? "+" : ""}${normalized.toFixed(4)}`;
 }
 
+function formatInteger(value: number): string {
+  return integerFormatter.format(value);
+}
+
 function probabilityEquals(left: StrategyActionReport[], right: StrategyActionReport[]): boolean {
   if (left.length !== right.length) {
     return false;
@@ -132,6 +141,10 @@ function probabilityEquals(left: StrategyActionReport[], right: StrategyActionRe
   }
 
   return true;
+}
+
+function isActivationKey(event: ReactKeyboardEvent<HTMLElement>): boolean {
+  return event.key === "Enter" || event.key === " ";
 }
 
 type DecisionTableRow = {
@@ -447,10 +460,19 @@ function DecisionTable({
                 </th>
                 <td className="decision-actions-cell">
                   {infoSet ? (
-                    <button
+                    <div
                       className={`decision-cell-button ${selected ? "decision-cell-button-selected" : ""} ${locked ? "decision-cell-button-locked" : ""}`}
-                      type="button"
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={selected}
                       onClick={() => onSelectInfoSet(infoSet.key)}
+                      onKeyDown={(event) => {
+                        if (!isActivationKey(event)) {
+                          return;
+                        }
+                        event.preventDefault();
+                        onSelectInfoSet(infoSet.key);
+                      }}
                     >
                       <span className="decision-row-body">
                         <DecisionBar
@@ -473,7 +495,7 @@ function DecisionTable({
                           </span>
                         ) : null}
                       </span>
-                    </button>
+                    </div>
                   ) : (
                     <span className="decision-empty">No data for this card.</span>
                   )}
@@ -811,7 +833,7 @@ function ReplayResultsPanel({ replay }: { replay: ReplayReport }) {
         <div>
           <h2>Replay Results</h2>
           <p>
-            Latest sampled run for {replay.game} with {replay.hands.toLocaleString()} hands.
+            Latest sampled run for {replay.game} with {formatInteger(replay.hands)} hands.
           </p>
         </div>
         <div className="panel-heading-controls">
@@ -843,7 +865,7 @@ function ReplayResultsPanel({ replay }: { replay: ReplayReport }) {
 
 export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWorkbenchProps>(
   function StrategyWorkbench({ selectedStrategyPath, onSelectedStrategyPathChange }, ref) {
-  const [hasMounted, setHasMounted] = useState(false);
+  const [hasHydrated, setHasHydrated] = useState(false);
   const [files, setFiles] = useState<StrategyFileEntry[]>([]);
   const [strategy, setStrategy] = useState<StrategyReport | null>(null);
   const [baselineStrategy, setBaselineStrategy] = useState<StrategyReport | null>(null);
@@ -881,7 +903,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
   const loadedStrategyLabel = strategyDisplayName(selectedPath);
 
   useEffect(() => {
-    setHasMounted(true);
+    setHasHydrated(true);
   }, []);
 
   useEffect(() => {
@@ -1204,7 +1226,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
         }),
       });
       setReplayReport(data.replay);
-      setNotice(`Replay finished for ${data.replay.hands.toLocaleString()} hands.`);
+      setNotice(`Replay finished for ${formatInteger(data.replay.hands)} hands.`);
     } catch (replayError) {
       setError(replayError instanceof Error ? replayError.message : "Replay failed.");
     } finally {
@@ -1330,125 +1352,27 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
     setReplayReport(null);
   }
 
-  if (!hasMounted) {
+  function renderPrimaryActionButton({
+    label,
+    disabled,
+    onClick,
+  }: {
+    label: string;
+    disabled: boolean;
+    onClick: () => void;
+  }) {
+    if (!hasHydrated) {
+      return (
+        <div className="primary-button primary-button-shell primary-button-shell-disabled" aria-hidden="true">
+          {label}
+        </div>
+      );
+    }
+
     return (
-      <section className="workbench-shell">
-        <div className="felt-orbit felt-orbit-left" />
-        <div className="felt-orbit felt-orbit-right" />
-
-        <section className="hero-band">
-          <div>
-            <p className="eyebrow">Hold&apos;em Strategy Lab</p>
-            <p className="hero-copy">
-              Load any saved JSON strategy from this workspace, inspect its decision
-              tree, tune action probabilities by dragging split bars, save a new variant,
-              optimize it with another CFR pass, and replay it through the existing
-              Rust engine.
-            </p>
-          </div>
-          <div className="hero-metrics">
-            <MetricTile label="Files" value="0" />
-            <MetricTile label="Infosets" value="0" />
-            <MetricTile label="Iterations" value="0" accent />
-          </div>
-        </section>
-
-        <section className="command-grid">
-          <div className="panel command-panel-files">
-            <div className="panel-heading">
-              <div>
-                <h2>Strategy Files</h2>
-                <p>Workspace scan across `artifacts/` and any other subdirectory.</p>
-              </div>
-            </div>
-            <div className="empty-panel">Loading strategy files...</div>
-          </div>
-
-          <div className="panel command-panel-save">
-            <div className="panel-heading">
-              <div>
-                <h2>Save Variant</h2>
-                <p>Overwrite the current file or write a new JSON alongside it.</p>
-              </div>
-            </div>
-            <label className="field-label" htmlFor="save-path-loading">
-              Target path
-            </label>
-            <input
-              id="save-path-loading"
-              className="text-field"
-              value=""
-              readOnly
-              placeholder="artifacts/kuhn_strategy_variant.json"
-            />
-            <button className="primary-button" type="button" disabled>
-              Save Strategy
-            </button>
-          </div>
-
-          <div className="panel command-panel-replay">
-            <div className="panel-heading">
-              <div>
-                <h2>Replay</h2>
-                <p>Run the currently edited strategy through the Rust replay command.</p>
-              </div>
-            </div>
-            <div className="field-grid">
-              <label className="field">
-                <span className="field-label">Hands</span>
-                <input className="text-field" value="100000" readOnly />
-              </label>
-              <label className="field">
-                <span className="field-label">Seed</span>
-                <input className="text-field" value="7" readOnly />
-              </label>
-            </div>
-            <button className="primary-button" type="button" disabled>
-              Replay Current Strategy
-            </button>
-          </div>
-
-          <div className="panel command-panel-optimize">
-            <div className="panel-heading">
-              <div>
-                <h2>Optimize</h2>
-                <p>Run CFR from the currently edited strategy and overwrite the file.</p>
-              </div>
-            </div>
-            <label className="field-label" htmlFor="optimize-iterations-loading">
-              Iterations
-            </label>
-            <input
-              id="optimize-iterations-loading"
-              className="text-field"
-              value="100000"
-              readOnly
-            />
-            <button className="primary-button" type="button" disabled>
-              Optimize Current Strategy
-            </button>
-          </div>
-        </section>
-
-        <section className="main-grid">
-          <aside className="panel explorer-panel">
-            <div className="panel-heading">
-              <div>
-                <h2>Decision Tree</h2>
-                <p>Navigate by history depth, then drill into specific card nodes.</p>
-              </div>
-              <span className="pill">0 nodes</span>
-            </div>
-            <div className="empty-panel">Loading strategy tree...</div>
-          </aside>
-
-          <section className="detail-stack">
-            <div className="empty-panel">
-              Loading range matrix...
-            </div>
-          </section>
-        </section>
-      </section>
+      <button className="primary-button" type="button" onClick={onClick} disabled={disabled}>
+        {label}
+      </button>
     );
   }
 
@@ -1475,7 +1399,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
           />
           <MetricTile
             label="Iterations"
-            value={strategy ? strategy.iterations.toLocaleString() : "0"}
+            value={strategy ? formatInteger(strategy.iterations) : "0"}
             accent
           />
         </div>
@@ -1523,14 +1447,11 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
             onChange={(event) => setSavePath(event.target.value)}
             placeholder="artifacts/kuhn_strategy_variant.json"
           />
-          <button
-            className="primary-button"
-            type="button"
-            onClick={() => void handleSave()}
-            disabled={!strategy || !savePath || loading}
-          >
-            Save Strategy
-          </button>
+          {renderPrimaryActionButton({
+            label: "Save Strategy",
+            disabled: !strategy || !savePath || loading,
+            onClick: () => void handleSave(),
+          })}
         </div>
 
         <div className="panel command-panel-replay">
@@ -1561,20 +1482,16 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
               />
             </label>
           </div>
-          <button
-            className="primary-button"
-            type="button"
-            onClick={() =>
+          {renderPrimaryActionButton({
+            label: "Replay Current Strategy",
+            disabled: !strategy || loading,
+            onClick: () =>
               void runWithUnsavedChangesGuard(
                 "replay the current strategy",
                 "Replay uses the strategy exactly as it exists right now.",
                 handleReplay,
-              )
-            }
-            disabled={!strategy || loading}
-          >
-            Replay Current Strategy
-          </button>
+              ),
+          })}
         </div>
 
         <div className="panel command-panel-optimize">
@@ -1595,20 +1512,16 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
             onChange={(event) => setOptimizeIterations(event.target.value)}
             inputMode="numeric"
           />
-          <button
-            className="primary-button"
-            type="button"
-            onClick={() =>
+          {renderPrimaryActionButton({
+            label: "Optimize Current Strategy",
+            disabled: !strategy || !selectedPath || loading,
+            onClick: () =>
               void runWithUnsavedChangesGuard(
                 "optimize the current strategy",
                 "Optimization will continue from the current mix and then reload the result.",
                 handleOptimize,
-              )
-            }
-            disabled={!strategy || !selectedPath || loading}
-          >
-            Optimize Current Strategy
-          </button>
+              ),
+          })}
         </div>
       </section>
 
