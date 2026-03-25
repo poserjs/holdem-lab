@@ -7,7 +7,8 @@
     "build:engine:native": "cargo build --manifest-path ../Cargo.toml --release",
     "build:engine:wasm": "wasm-pack build .. --target bundler --out-dir web/src/lib/wasm/holdem_cfr_kuhn --out-name holdem_cfr_kuhn && rm -f src/lib/wasm/holdem_cfr_kuhn/.gitignore",
     "build:engine": "npm run build:engine:native && npm run build:engine:wasm",
-    "build": "npm run build:engine && next build --webpack",
+    "build": "npm run build:engine:wasm && next build --webpack",
+    "build:with-native": "npm run build:engine && next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "test": "node --test"

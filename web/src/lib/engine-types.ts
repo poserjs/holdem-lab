@@ -7,7 +7,7 @@ import {
 
 export type EngineBackend = "server-native" | "browser-wasm";
 
-export const DEFAULT_ENGINE_BACKEND: EngineBackend = "server-native";
+export const DEFAULT_ENGINE_BACKEND: EngineBackend = "browser-wasm";
 
 export const ENGINE_BACKEND_OPTIONS: {
   value: EngineBackend;
@@ -15,15 +15,16 @@ export const ENGINE_BACKEND_OPTIONS: {
   description: string;
 }[] = [
   {
-    value: "server-native",
-    label: "Server Native",
-    description: "Run the compiled Rust executable through the Next.js server.",
-  },
-  {
     value: "browser-wasm",
     label: "Browser WASM",
     description:
-      "Experimental: run the Rust engine in a Web Worker inside this browser tab.",
+      "Run the Rust engine in a Web Worker inside this browser tab. Default for zero-config web deployments.",
+  },
+  {
+    value: "server-native",
+    label: "Server Native",
+    description:
+      "Run the compiled Rust executable through the Next.js server after manual native engine setup.",
   },
 ];
 

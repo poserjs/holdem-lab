@@ -54,7 +54,7 @@ A Next.js strategy editor lives in [`web/`](./web). It can:
 - load a strategy into a tree explorer grouped by player and history;
 - edit action probabilities with sliders;
 - lock or unlock any information set directly in the editor;
-- choose between a server-native Rust backend and a browser-side WASM worker;
+- choose between a browser-side WASM worker by default and an optional server-native Rust backend;
 - train a brand-new strategy file with the shared engine API;
 - save the edited strategy to the same path or a new JSON file;
 - optimize the loaded strategy with the selected backend and write the result back to disk;
@@ -69,12 +69,20 @@ cd web
 npm run dev
 ```
 
-For a production build that emits both the native Rust binary and the browser
-WASM package before building Next.js:
+For the default production build that emits the browser WASM package before
+building Next.js:
 
 ```bash
 cd web
 npm run build
+```
+
+If you also want the optional server-native executable available in that
+deployment, build it explicitly:
+
+```bash
+cd web
+npm run build:with-native
 ```
 
 ## What gets exported

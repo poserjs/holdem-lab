@@ -16,15 +16,23 @@ npm run dev
 
 That command also builds the browser WASM package before starting Next.js.
 
-Open [http://localhost:3000](http://localhost:3000) and use Settings to switch
-between `Server Native` and `Browser WASM`.
+Open [http://localhost:3000](http://localhost:3000). The lab defaults to
+`Browser WASM`, and you can switch to `Server Native` later if you set up the
+native engine on the server.
 
 ## Production Build
 
-Build the native Rust binary, the browser WASM package, and the Next.js app:
+Build the browser WASM package and the Next.js app:
 
 ```bash
 npm run build
+```
+
+If you also want the faster server-side Rust executable, build the full stack
+explicitly:
+
+```bash
+npm run build:with-native
 ```
 
 ## Notes
@@ -33,6 +41,8 @@ npm run build
 - The browser worker lives in `src/workers/engine.worker.ts`.
 - Strategy files are still saved through the server-side workspace APIs so the
   browser backend can write results into the repo workspace.
+- `Server Native` is optional and requires manual native engine setup on the
+  deployment target.
 
 - [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
 - [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
