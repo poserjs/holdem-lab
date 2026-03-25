@@ -91,6 +91,15 @@ function fileStamp(updatedAt: string): string {
   }).format(new Date(updatedAt));
 }
 
+function strategyDisplayName(path: string | null): string {
+  if (!path) {
+    return "Strategy";
+  }
+
+  const fileName = path.split("/").pop() ?? path;
+  return fileName.replace(/\.json$/i, "") || fileName;
+}
+
 function formatRegret(value: number): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}`;
 }
@@ -270,6 +279,7 @@ function DecisionTreeNode({
   onToggleLock,
   onResetInfoSet,
   baselineStrategy,
+  rootLabel,
 }: {
   node: StrategyHistoryTreeNode;
   strategy: StrategyReport;
@@ -286,10 +296,12 @@ function DecisionTreeNode({
   onToggleLock: (infoSetKey: string, locked: boolean) => void;
   onResetInfoSet: (infoSetKey: string) => void;
   baselineStrategy: StrategyReport | null;
+  rootLabel: string;
 }) {
   const active = selectedGroupId === node.id;
   const isExpanded = expandedNodeIds.has(node.id);
   const hasChildren = node.children.length > 0;
+  const isRoot = node.history === "root";
   const tableRows = showCards
     ? buildDecisionTableRows(strategy, node.cards, node.infoSetKeys)
     : [];
@@ -313,13 +325,15 @@ function DecisionTreeNode({
         >
           <span>
             <span className="tree-node-title">
-              {node.history === "root" ? "Root" : node.branchLabel}
+              {isRoot ? rootLabel : node.branchLabel}
             </span>
             <span className="tree-node-meta">
               {node.pathLabel} • {node.cards.length} cards
             </span>
           </span>
-          <span className="tree-node-history">{node.history ?? "unknown"}</span>
+          {!isRoot ? (
+            <span className="tree-node-history">{node.history ?? "unknown"}</span>
+          ) : null}
         </button>
       </div>
 
@@ -357,6 +371,7 @@ function DecisionTreeNode({
               onToggleLock={onToggleLock}
               onResetInfoSet={onResetInfoSet}
               baselineStrategy={baselineStrategy}
+              rootLabel={rootLabel}
               showCards={showCards}
             />
           ))}
@@ -856,6 +871,7 @@ export function StrategyWorkbench() {
   const selectedGroup =
     decisionGroups.find((group) => group.id === selectedGroupId) ?? decisionGroups[0] ?? null;
   const visibleNodeCount = countTreeNodes(decisionTree);
+  const loadedStrategyLabel = strategyDisplayName(selectedPath);
 
   useEffect(() => {
     setHasMounted(true);
@@ -1545,7 +1561,7 @@ export function StrategyWorkbench() {
           <div className="tree-scroll">
             {strategy && decisionTree.length > 0 ? (
               decisionTree.map((node) => (
-            <DecisionTreeNode
+                <DecisionTreeNode
                   key={node.id}
                   node={node}
                   strategy={strategy}
@@ -1554,15 +1570,16 @@ export function StrategyWorkbench() {
                   selectedGroupId={selectedGroupId}
                   selectedInfoSetKey={selectedInfoSetKey}
                   onToggleNode={handleToggleNode}
-              onSelectGroup={handleGroupSelection}
-              onSelectInfoSet={handleInfoSetSelection}
-              onSetActionProbabilities={handleActionProbabilitiesChange}
-              onSplitDrag={setIsDraggingSplit}
-              onToggleLock={handleInfoSetLockChange}
-              onResetInfoSet={handleResetInfoSet}
-              baselineStrategy={baselineStrategy}
-              showCards={showCardsAndPercentages}
-            />
+                  onSelectGroup={handleGroupSelection}
+                  onSelectInfoSet={handleInfoSetSelection}
+                  onSetActionProbabilities={handleActionProbabilitiesChange}
+                  onSplitDrag={setIsDraggingSplit}
+                  onToggleLock={handleInfoSetLockChange}
+                  onResetInfoSet={handleResetInfoSet}
+                  baselineStrategy={baselineStrategy}
+                  rootLabel={loadedStrategyLabel}
+                  showCards={showCardsAndPercentages}
+                />
               ))
             ) : (
               <div className="empty-panel">
