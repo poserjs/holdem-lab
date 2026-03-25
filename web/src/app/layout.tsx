@@ -14,7 +14,7 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Kuhn Strategy Lab",
+  title: "Hold'em Strategy Lab",
   description:
     "Explore, edit, save, and replay CFR strategy exports in a Next.js strategy workbench.",
 };
