@@ -57,9 +57,24 @@ async function walkJsonFiles(directory: string, output: string[]): Promise<void>
   }
 }
 
-export async function listStrategies(): Promise<StrategyFileEntry[]> {
+export async function listStrategies(directory = "/"): Promise<StrategyFileEntry[]> {
   const files: string[] = [];
-  await walkJsonFiles(workspaceRoot(), files);
+  const absoluteDirectory = resolveWorkspacePath(directory);
+
+  try {
+    const stats = await fs.stat(absoluteDirectory);
+    if (!stats.isDirectory()) {
+      throw new Error("Strategy directory must point to a directory inside the workspace.");
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+
+    throw error;
+  }
+
+  await walkJsonFiles(absoluteDirectory, files);
 
   const entries = await Promise.all(
     files.map(async (absolutePath) => {

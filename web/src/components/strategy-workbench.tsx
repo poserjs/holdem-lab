@@ -17,6 +17,7 @@ import type {
 import { Lock, LockOpen, RotateCcw } from "lucide-react";
 
 import { StrategyFilesPanel } from "@/components/strategy-files-panel";
+import { buildStrategyPathSuggestion } from "@/lib/strategy-directory";
 import type {
   ReplayReport,
   StrategyDecisionGroup,
@@ -79,6 +80,7 @@ export type StrategyWorkbenchHandle = {
 };
 
 type StrategyWorkbenchProps = {
+  strategyDirectory: string;
   selectedStrategyPath: string | null;
   onSelectedStrategyPathChange: (path: string | null) => void;
 };
@@ -864,13 +866,17 @@ function ReplayResultsPanel({ replay }: { replay: ReplayReport }) {
 }
 
 export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWorkbenchProps>(
-  function StrategyWorkbench({ selectedStrategyPath, onSelectedStrategyPathChange }, ref) {
+  function StrategyWorkbench(
+    { strategyDirectory, selectedStrategyPath, onSelectedStrategyPathChange },
+    ref,
+  ) {
+  const defaultSavePath = buildStrategyPathSuggestion(strategyDirectory);
   const [hasHydrated, setHasHydrated] = useState(false);
   const [files, setFiles] = useState<StrategyFileEntry[]>([]);
   const [strategy, setStrategy] = useState<StrategyReport | null>(null);
   const [baselineStrategy, setBaselineStrategy] = useState<StrategyReport | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [savePath, setSavePath] = useState("");
+  const [savePath, setSavePath] = useState(defaultSavePath);
   const [optimizeIterations, setOptimizeIterations] = useState("100000");
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedInfoSetKey, setSelectedInfoSetKey] = useState<string | null>(null);
@@ -890,6 +896,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
   );
   const [isPending, startTransition] = useTransition();
   const hasInitializedRef = useRef(false);
+  const strategyDirectoryRef = useRef(strategyDirectory);
   const selectedPathRef = useRef<string | null>(null);
   const unsavedChangesResolverRef = useRef<((choice: UnsavedChangesChoice) => void) | null>(
     null,
@@ -953,7 +960,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
       setStrategy(null);
       setBaselineStrategy(null);
       setSelectedPath(null);
-      setSavePath("");
+      setSavePath(defaultSavePath);
       setOptimizeIterations("100000");
       setReplayReport(null);
       setDirty(false);
@@ -962,7 +969,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
         onSelectedStrategyPathChange(null);
       }
     },
-    [onSelectedStrategyPathChange],
+    [defaultSavePath, onSelectedStrategyPathChange],
   );
 
   const loadStrategy = useCallback(
@@ -1005,7 +1012,9 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
       setError(null);
 
       try {
-        const data = await getJson<StrategiesResponse>("/api/strategies");
+        const data = await getJson<StrategiesResponse>(
+          `/api/strategies?directory=${encodeURIComponent(strategyDirectory)}`,
+        );
         setFiles(data.files);
 
         const currentSelection = preferredPath ?? selectedStrategyPath ?? selectedPathRef.current;
@@ -1025,7 +1034,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
         setError(loadError instanceof Error ? loadError.message : "Failed to load files.");
       }
     },
-    [clearLoadedStrategy, loadStrategy, selectedStrategyPath],
+    [clearLoadedStrategy, loadStrategy, selectedStrategyPath, strategyDirectory],
   );
 
   useEffect(() => {
@@ -1036,6 +1045,23 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
     hasInitializedRef.current = true;
     void refreshFiles();
   }, [refreshFiles]);
+
+  useEffect(() => {
+    if (!hasInitializedRef.current || strategyDirectoryRef.current === strategyDirectory) {
+      return;
+    }
+
+    strategyDirectoryRef.current = strategyDirectory;
+    void refreshFiles();
+  }, [refreshFiles, strategyDirectory]);
+
+  useEffect(() => {
+    if (selectedPathRef.current) {
+      return;
+    }
+
+    setSavePath(defaultSavePath);
+  }, [defaultSavePath]);
 
   useEffect(() => {
     if (!hasInitializedRef.current || selectedStrategyPath === selectedPathRef.current) {
@@ -1408,7 +1434,11 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
       <section className="command-grid">
         <StrategyFilesPanel
           className="command-panel-files"
-          description="Workspace scan across `artifacts/` and any other subdirectory."
+          description={
+            strategyDirectory === "/"
+              ? "Workspace scan across the full workspace root."
+              : `Workspace scan rooted at ${strategyDirectory}.`
+          }
           files={files}
           selectedPath={selectedPath}
           onRefresh={() =>
@@ -1445,8 +1475,13 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
             className="text-field"
             value={savePath}
             onChange={(event) => setSavePath(event.target.value)}
-            placeholder="artifacts/kuhn_strategy_variant.json"
+            placeholder={defaultSavePath}
           />
+          <p className="panel-note">
+            Default strategy directory: <strong>{strategyDirectory}</strong>. You can save with a
+            workspace-relative path like <strong>artifacts/kuhn_strategy.json</strong> or a
+            workspace-root path like <strong>/artifacts/kuhn_strategy.json</strong>.
+          </p>
           {renderPrimaryActionButton({
             label: "Save Strategy",
             disabled: !strategy || !savePath || loading,

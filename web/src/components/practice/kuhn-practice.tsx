@@ -98,12 +98,14 @@ function MetricTile({
 
 type KuhnPracticeProps = {
   isActive: boolean;
+  strategyDirectory: string;
   selectedStrategyPath: string | null;
   onSelectedStrategyPathChange: (path: string | null) => void;
 };
 
 export function KuhnPractice({
   isActive,
+  strategyDirectory,
   selectedStrategyPath,
   onSelectedStrategyPathChange,
 }: KuhnPracticeProps) {
@@ -122,6 +124,7 @@ export function KuhnPractice({
   const [showStrategyHints, setShowStrategyHints] = useState(false);
   const [topPanelCapHeight, setTopPanelCapHeight] = useState<number | null>(null);
   const hasInitializedRef = useRef(false);
+  const strategyDirectoryRef = useRef(strategyDirectory);
   const selectedPathRef = useRef<string | null>(null);
   const commandGridRef = useRef<HTMLElement | null>(null);
   const setupPanelRef = useRef<HTMLDivElement | null>(null);
@@ -193,7 +196,9 @@ export function KuhnPractice({
       setError(null);
 
       try {
-        const data = await getJson<StrategiesResponse>("/api/strategies");
+        const data = await getJson<StrategiesResponse>(
+          `/api/strategies?directory=${encodeURIComponent(strategyDirectory)}`,
+        );
         setFiles(data.files);
 
         const currentSelection = preferredPath ?? selectedStrategyPath ?? selectedPathRef.current;
@@ -213,7 +218,7 @@ export function KuhnPractice({
         setLoading(false);
       }
     },
-    [clearLoadedStrategy, loadStrategy, selectedStrategyPath],
+    [clearLoadedStrategy, loadStrategy, selectedStrategyPath, strategyDirectory],
   );
 
   useEffect(() => {
@@ -224,6 +229,15 @@ export function KuhnPractice({
     hasInitializedRef.current = true;
     void refreshFiles();
   }, [refreshFiles]);
+
+  useEffect(() => {
+    if (!hasInitializedRef.current || strategyDirectoryRef.current === strategyDirectory) {
+      return;
+    }
+
+    strategyDirectoryRef.current = strategyDirectory;
+    void refreshFiles();
+  }, [refreshFiles, strategyDirectory]);
 
   useEffect(() => {
     if (!hasInitializedRef.current || selectedStrategyPath === selectedPathRef.current) {
@@ -386,7 +400,11 @@ export function KuhnPractice({
         <StrategyFilesPanel
           className="practice-command-panel-files"
           style={cappedPanelStyle}
-          description="Choose the robot mix from any saved `kuhn_poker` export in the workspace."
+          description={
+            strategyDirectory === "/"
+              ? "Choose the robot mix from any saved `kuhn_poker` export in the workspace."
+              : `Choose the robot mix from saved \`kuhn_poker\` exports under ${strategyDirectory}.`
+          }
           files={files}
           selectedPath={selectedPath}
           onRefresh={() => refreshFiles()}

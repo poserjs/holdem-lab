@@ -1,35 +1,187 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { KuhnPractice } from "@/components/practice/kuhn-practice";
+import {
+  DEFAULT_STRATEGY_DIRECTORY,
+  buildStrategyPathSuggestion,
+  normalizeStrategyDirectory,
+} from "@/lib/strategy-directory";
 import {
   StrategyWorkbench,
   type StrategyWorkbenchHandle,
 } from "@/components/strategy-workbench";
 
-type LabTab = "explore" | "practice";
+type LabTab = "explore" | "practice" | "settings";
+
+const STRATEGY_DIRECTORY_STORAGE_KEY = "holdem-cfr-kuhn.strategy-directory";
+
+function initialStrategyDirectory(): string {
+  if (typeof window === "undefined") {
+    return DEFAULT_STRATEGY_DIRECTORY;
+  }
+
+  return normalizeStrategyDirectory(
+    window.localStorage.getItem(STRATEGY_DIRECTORY_STORAGE_KEY) ?? DEFAULT_STRATEGY_DIRECTORY,
+  );
+}
+
+function StrategySettings({
+  activeDirectory,
+  draftDirectory,
+  onApply,
+  onDraftDirectoryChange,
+  onReset,
+}: {
+  activeDirectory: string;
+  draftDirectory: string;
+  onApply: () => void;
+  onDraftDirectoryChange: (value: string) => void;
+  onReset: () => void;
+}) {
+  const previewDirectory = normalizeStrategyDirectory(draftDirectory);
+
+  return (
+    <section className="workbench-shell">
+      <div className="felt-orbit felt-orbit-left" />
+      <div className="felt-orbit felt-orbit-right" />
+
+      <section className="hero-band">
+        <div>
+          <p className="eyebrow">Strategy Lab Settings</p>
+          <p className="hero-copy">
+            Set the default directory the lab should use when it scans for saved strategies and
+            when it suggests a save target for new variants.
+          </p>
+        </div>
+        <div className="hero-metrics">
+          <div className="metric-tile">
+            <span className="metric-label">Active Directory</span>
+            <span className="metric-value">{activeDirectory}</span>
+          </div>
+          <div className="metric-tile">
+            <span className="metric-label">Root Syntax</span>
+            <span className="metric-value">/path/from/root</span>
+          </div>
+          <div className="metric-tile metric-tile-accent">
+            <span className="metric-label">Save Suggestion</span>
+            <span className="metric-value">
+              {buildStrategyPathSuggestion(previewDirectory)}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="settings-grid">
+        <div className="panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Strategy Directory</h2>
+              <p>
+                Use <strong>/</strong> for the workspace root, a subdirectory like{" "}
+                <strong>artifacts</strong>, or a workspace-root path like{" "}
+                <strong>/artifacts/kuhn</strong>.
+              </p>
+            </div>
+            <span className="pill">Stored in this browser</span>
+          </div>
+
+          <label className="field-label" htmlFor="strategy-directory">
+            Default directory
+          </label>
+          <input
+            id="strategy-directory"
+            className="text-field"
+            value={draftDirectory}
+            onChange={(event) => onDraftDirectoryChange(event.target.value)}
+            placeholder={DEFAULT_STRATEGY_DIRECTORY}
+            spellCheck={false}
+          />
+
+          <div className="settings-actions">
+            <button
+              className="primary-button settings-primary-button"
+              type="button"
+              onClick={onApply}
+            >
+              Apply Directory
+            </button>
+            <button className="ghost-button" type="button" onClick={onReset}>
+              Reset to Default
+            </button>
+          </div>
+
+          <p className="panel-note">
+            The lab keeps strategy paths inside the current workspace. Root-style entries such as{" "}
+            <strong>/artifacts</strong> are interpreted relative to this project root, not your
+            machine&apos;s filesystem root.
+          </p>
+        </div>
+
+        <div className="panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Preview</h2>
+              <p>These values apply after you save the directory setting.</p>
+            </div>
+          </div>
+
+          <div className="settings-preview-list">
+            <div className="metric-tile">
+              <span className="metric-label">Directory Scan</span>
+              <span className="metric-value">{previewDirectory}</span>
+            </div>
+            <div className="metric-tile">
+              <span className="metric-label">Suggested Save Path</span>
+              <span className="metric-value">
+                {buildStrategyPathSuggestion(previewDirectory)}
+              </span>
+            </div>
+          </div>
+
+          <p className="panel-note">
+            Explore and Practice will both refresh from the directory you set here.
+          </p>
+        </div>
+      </section>
+    </section>
+  );
+}
 
 export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
   const [activeTab, setActiveTab] = useState<LabTab>(initialTab);
   const [mountedTabs, setMountedTabs] = useState<Record<LabTab, boolean>>({
     explore: initialTab === "explore",
     practice: initialTab === "practice",
+    settings: initialTab === "settings",
   });
   const [selectedStrategyPath, setSelectedStrategyPath] = useState<string | null>(null);
+  const [strategyDirectory, setStrategyDirectory] = useState(initialStrategyDirectory);
+  const [strategyDirectoryDraft, setStrategyDirectoryDraft] = useState(initialStrategyDirectory);
   const workbenchRef = useRef<StrategyWorkbenchHandle | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    window.localStorage.setItem(STRATEGY_DIRECTORY_STORAGE_KEY, strategyDirectory);
+  }, [strategyDirectory]);
 
   async function activateTab(tab: LabTab) {
     if (tab === activeTab) {
       return;
     }
 
-    if (activeTab === "explore" && tab === "practice") {
+    if (activeTab === "explore" && tab !== "explore") {
       const canLeaveExplore =
         (await workbenchRef.current?.confirmNavigateAway({
-          actionLabel: "switch to Practice",
+          actionLabel: `switch to ${tab === "practice" ? "Practice" : "Settings"}`,
           description:
-            "Practice mode will hide the Explore workbench until you come back.",
+            tab === "practice"
+              ? "Practice mode will hide the Explore workbench until you come back."
+              : "Settings will hide the Explore workbench until you come back.",
         })) ?? true;
 
       if (!canLeaveExplore) {
@@ -48,12 +200,23 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
     setActiveTab(tab);
 
     const url = new URL(window.location.href);
-    if (tab === "practice") {
-      url.searchParams.set("tab", "practice");
-    } else {
+    if (tab === "explore") {
       url.searchParams.delete("tab");
+    } else {
+      url.searchParams.set("tab", tab);
     }
     window.history.replaceState(null, "", url);
+  }
+
+  function applyStrategyDirectory() {
+    const normalizedDirectory = normalizeStrategyDirectory(strategyDirectoryDraft);
+    setStrategyDirectory(normalizedDirectory);
+    setStrategyDirectoryDraft(normalizedDirectory);
+  }
+
+  function resetStrategyDirectory() {
+    setStrategyDirectory(DEFAULT_STRATEGY_DIRECTORY);
+    setStrategyDirectoryDraft(DEFAULT_STRATEGY_DIRECTORY);
   }
 
   return (
@@ -80,6 +243,16 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
             <span className="lab-tab-kicker">Simulator</span>
             <span className="lab-tab-label">Practice</span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "settings"}
+            className={`lab-tab-button ${activeTab === "settings" ? "lab-tab-button-active" : ""}`}
+            onClick={() => void activateTab("settings")}
+          >
+            <span className="lab-tab-kicker">Config</span>
+            <span className="lab-tab-label">Settings</span>
+          </button>
         </div>
       </section>
 
@@ -87,6 +260,7 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
         <div hidden={activeTab !== "explore"} aria-hidden={activeTab !== "explore"}>
           <StrategyWorkbench
             ref={workbenchRef}
+            strategyDirectory={strategyDirectory}
             selectedStrategyPath={selectedStrategyPath}
             onSelectedStrategyPathChange={setSelectedStrategyPath}
           />
@@ -97,8 +271,21 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
         <div hidden={activeTab !== "practice"} aria-hidden={activeTab !== "practice"}>
           <KuhnPractice
             isActive={activeTab === "practice"}
+            strategyDirectory={strategyDirectory}
             selectedStrategyPath={selectedStrategyPath}
             onSelectedStrategyPathChange={setSelectedStrategyPath}
+          />
+        </div>
+      )}
+
+      {mountedTabs.settings && (
+        <div hidden={activeTab !== "settings"} aria-hidden={activeTab !== "settings"}>
+          <StrategySettings
+            activeDirectory={strategyDirectory}
+            draftDirectory={strategyDirectoryDraft}
+            onApply={applyStrategyDirectory}
+            onDraftDirectoryChange={setStrategyDirectoryDraft}
+            onReset={resetStrategyDirectory}
           />
         </div>
       )}

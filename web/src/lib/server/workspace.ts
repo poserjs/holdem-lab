@@ -20,13 +20,15 @@ export function normalizeRelativePath(relativePath: string): string {
 }
 
 export function resolveWorkspacePath(relativePath: string): string {
-  const trimmed = relativePath.trim();
+  const trimmed = normalizeRelativePath(relativePath.trim());
   if (!trimmed) {
     throw new Error("A file path is required.");
   }
 
   const root = workspaceRoot();
-  const resolved = path.resolve(root, trimmed);
+  const workspaceRelativePath =
+    trimmed === "/" ? "." : trimmed.startsWith("/") ? trimmed.slice(1) : trimmed;
+  const resolved = path.resolve(root, workspaceRelativePath);
   const relative = path.relative(root, resolved);
 
   if (relative.startsWith("..") || path.isAbsolute(relative)) {
