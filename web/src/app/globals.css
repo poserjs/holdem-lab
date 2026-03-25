@@ -135,8 +135,30 @@ button {
 .command-grid {
   display: grid;
   gap: 1rem;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.5fr) minmax(21rem, 1fr);
+  grid-template-areas:
+    "files save"
+    "files replay"
+    "files optimize";
   margin-bottom: 1rem;
+}
+
+.command-panel-files {
+  grid-area: files;
+  display: flex;
+  flex-direction: column;
+}
+
+.command-panel-save {
+  grid-area: save;
+}
+
+.command-panel-replay {
+  grid-area: replay;
+}
+
+.command-panel-optimize {
+  grid-area: optimize;
 }
 
 .main-grid {
@@ -486,8 +508,16 @@ button {
 }
 
 .file-list {
+  align-content: start;
+  grid-auto-rows: max-content;
   max-height: 17rem;
   overflow: auto;
+}
+
+.command-panel-files .file-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
 }
 
 .file-row,
@@ -1186,9 +1216,21 @@ button {
 
 @media (max-width: 1100px) {
   .hero-band,
-  .command-grid,
   .main-grid {
     grid-template-columns: 1fr;
+  }
+
+  .command-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "files"
+      "save"
+      "replay"
+      "optimize";
+  }
+
+  .command-panel-files .file-list {
+    max-height: 17rem;
   }
 
   .hero-metrics {

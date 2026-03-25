@@ -769,8 +769,6 @@ export function StrategyWorkbench() {
   const [baselineStrategy, setBaselineStrategy] = useState<StrategyReport | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [savePath, setSavePath] = useState("");
-  const [optimizeInputPath, setOptimizeInputPath] = useState("");
-  const [optimizeOutputPath, setOptimizeOutputPath] = useState("");
   const [optimizeIterations, setOptimizeIterations] = useState("100000");
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedInfoSetKey, setSelectedInfoSetKey] = useState<string | null>(null);
@@ -855,13 +853,12 @@ export function StrategyWorkbench() {
           `/api/strategies/content?path=${encodeURIComponent(path)}`,
         );
         const rootId = buildDecisionTree(data.strategy)[0]?.id;
+        selectedPathRef.current = path;
         startTransition(() => {
           setStrategy(data.strategy);
           setBaselineStrategy(data.strategy);
           setSelectedPath(path);
           setSavePath(path);
-          setOptimizeInputPath(path);
-          setOptimizeOutputPath(path);
           setOptimizeIterations((current) => current || data.strategy.iterations.toString());
           setExpandedNodeIds(new Set(rootId ? [rootId] : []));
           setDirty(false);
@@ -893,12 +890,11 @@ export function StrategyWorkbench() {
         if (nextSelection) {
           await loadStrategy(nextSelection);
         } else {
+          selectedPathRef.current = null;
           setStrategy(null);
           setBaselineStrategy(null);
           setSelectedPath(null);
           setSavePath("");
-          setOptimizeInputPath("");
-          setOptimizeOutputPath("");
           setOptimizeIterations("100000");
         }
       } catch (loadError) {
@@ -936,19 +932,10 @@ export function StrategyWorkbench() {
   }, [decisionGroups, selectedGroupId, selectedInfoSetKey]);
 
   const saveCurrentStrategy = useCallback(
-    async ({
-      preserveOptimizePaths = false,
-      preferredNotice,
-    }: {
-      preserveOptimizePaths?: boolean;
-      preferredNotice?: string;
-    } = {}) => {
+    async ({ preferredNotice }: { preferredNotice?: string } = {}) => {
       if (!strategy) {
         return false;
       }
-
-      const previousOptimizeInputPath = optimizeInputPath;
-      const previousOptimizeOutputPath = optimizeOutputPath;
 
       setLoading(true);
       setError(null);
@@ -965,11 +952,6 @@ export function StrategyWorkbench() {
 
         await refreshFiles(data.path);
 
-        if (preserveOptimizePaths) {
-          setOptimizeInputPath(previousOptimizeInputPath);
-          setOptimizeOutputPath(previousOptimizeOutputPath);
-        }
-
         setNotice(preferredNotice ?? `Saved to ${data.path}`);
         setDirty(false);
         return true;
@@ -980,7 +962,7 @@ export function StrategyWorkbench() {
         setLoading(false);
       }
     },
-    [optimizeInputPath, optimizeOutputPath, refreshFiles, savePath, strategy],
+    [refreshFiles, savePath, strategy],
   );
 
   const runWithUnsavedChangesGuard = useCallback(
@@ -1000,10 +982,7 @@ export function StrategyWorkbench() {
       }
 
       if (choice === "save") {
-        const saved = await saveCurrentStrategy({
-          preserveOptimizePaths: true,
-          preferredNotice: "Changes saved.",
-        });
+        const saved = await saveCurrentStrategy({ preferredNotice: "Changes saved." });
         if (!saved) {
           return;
         }
@@ -1049,7 +1028,8 @@ export function StrategyWorkbench() {
   }
 
   async function handleOptimize() {
-    if (!strategy) {
+    const path = selectedPathRef.current;
+    if (!strategy || !path) {
       return;
     }
 
@@ -1061,8 +1041,7 @@ export function StrategyWorkbench() {
       const data = await getJson<OptimizeResponse>("/api/optimize", {
         method: "POST",
         body: JSON.stringify({
-          inputPath: optimizeInputPath,
-          outputPath: optimizeOutputPath,
+          path,
           iterations: Number(optimizeIterations),
           strategy,
         }),
@@ -1187,7 +1166,7 @@ export function StrategyWorkbench() {
         </section>
 
         <section className="command-grid">
-          <div className="panel">
+          <div className="panel command-panel-files">
             <div className="panel-heading">
               <div>
                 <h2>Strategy Files</h2>
@@ -1197,7 +1176,7 @@ export function StrategyWorkbench() {
             <div className="empty-panel">Loading strategy files...</div>
           </div>
 
-          <div className="panel">
+          <div className="panel command-panel-save">
             <div className="panel-heading">
               <div>
                 <h2>Save Variant</h2>
@@ -1219,7 +1198,7 @@ export function StrategyWorkbench() {
             </button>
           </div>
 
-          <div className="panel">
+          <div className="panel command-panel-replay">
             <div className="panel-heading">
               <div>
                 <h2>Replay</h2>
@@ -1241,21 +1220,13 @@ export function StrategyWorkbench() {
             </button>
           </div>
 
-          <div className="panel">
+          <div className="panel command-panel-optimize">
             <div className="panel-heading">
               <div>
                 <h2>Optimize</h2>
                 <p>Run CFR from the currently edited strategy and overwrite the file.</p>
               </div>
             </div>
-            <label className="field">
-              <span className="field-label">Input path</span>
-              <input className="text-field" value="" readOnly />
-            </label>
-            <label className="field">
-              <span className="field-label">Output path</span>
-              <input className="text-field" value="" readOnly />
-            </label>
             <label className="field-label" htmlFor="optimize-iterations-loading">
               Iterations
             </label>
@@ -1323,7 +1294,7 @@ export function StrategyWorkbench() {
       </section>
 
       <section className="command-grid">
-        <div className="panel">
+        <div className="panel command-panel-files">
           <div className="panel-heading">
             <div>
               <h2>Strategy Files</h2>
@@ -1369,7 +1340,7 @@ export function StrategyWorkbench() {
           </div>
         </div>
 
-        <div className="panel">
+        <div className="panel command-panel-save">
           <div className="panel-heading">
             <div>
               <h2>Save Variant</h2>
@@ -1399,7 +1370,7 @@ export function StrategyWorkbench() {
           </button>
         </div>
 
-        <div className="panel">
+        <div className="panel command-panel-replay">
           <div className="panel-heading">
             <div>
               <h2>Replay</h2>
@@ -1443,32 +1414,14 @@ export function StrategyWorkbench() {
           </button>
         </div>
 
-        <div className="panel">
+        <div className="panel command-panel-optimize">
           <div className="panel-heading">
             <div>
               <h2>Optimize</h2>
-              <p>Run CFR from the currently edited strategy, save it, and reload it.</p>
+              <p>Run CFR from the currently loaded strategy file, save it, and reload it.</p>
             </div>
             <span className="pill">Starts from current mix</span>
           </div>
-          <label className="field">
-            <span className="field-label">Input path</span>
-            <input
-              className="text-field"
-              value={optimizeInputPath}
-              onChange={(event) => setOptimizeInputPath(event.target.value)}
-              placeholder="artifacts/kuhn_strategy.json"
-            />
-          </label>
-          <label className="field">
-            <span className="field-label">Output path</span>
-            <input
-              className="text-field"
-              value={optimizeOutputPath}
-              onChange={(event) => setOptimizeOutputPath(event.target.value)}
-              placeholder="artifacts/kuhn_strategy.json"
-            />
-          </label>
           <label className="field-label" htmlFor="optimize-iterations">
             Iterations
           </label>
@@ -1489,7 +1442,7 @@ export function StrategyWorkbench() {
                 handleOptimize,
               )
             }
-            disabled={!strategy || !optimizeInputPath || !optimizeOutputPath || loading}
+            disabled={!strategy || !selectedPath || loading}
           >
             Optimize Current Strategy
           </button>

@@ -167,14 +167,13 @@ export async function replayStrategy(
 
 export async function optimizeStrategy(
   strategy: StrategyReport,
-  inputPath: string,
-  outputPath: string,
+  strategyPath: string,
   iterations: number,
 ): Promise<string> {
   const root = workspaceRoot();
-  const normalizedInputPath = await saveStrategy(inputPath, strategy);
-  const normalizedOutputPath = normalizeStrategyPath(outputPath);
-  const absoluteInputPath = resolveWorkspacePath(normalizedInputPath);
+  const normalizedPath = await saveStrategy(strategyPath, strategy);
+  const normalizedOutputPath = normalizeStrategyPath(normalizedPath);
+  const absoluteInputPath = resolveWorkspacePath(normalizedPath);
   const absoluteOutputPath = resolveWorkspacePath(normalizedOutputPath);
   const { command, argsPrefix } = await rustExecutable();
 

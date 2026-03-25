@@ -11,18 +11,13 @@ export async function POST(request: NextRequest) {
     }
 
     const candidate = body as {
-      inputPath?: unknown;
-      outputPath?: unknown;
+      path?: unknown;
       iterations?: unknown;
       strategy?: unknown;
     };
 
-    if (typeof candidate.inputPath !== "string") {
-      throw new Error("An input path is required.");
-    }
-
-    if (typeof candidate.outputPath !== "string") {
-      throw new Error("An output path is required.");
+    if (typeof candidate.path !== "string") {
+      throw new Error("A strategy path is required.");
     }
 
     if (!isStrategyReport(candidate.strategy)) {
@@ -36,8 +31,7 @@ export async function POST(request: NextRequest) {
 
     const path = await optimizeStrategy(
       normalizeStrategyReport(candidate.strategy),
-      candidate.inputPath,
-      candidate.outputPath,
+      candidate.path,
       iterations,
     );
 
