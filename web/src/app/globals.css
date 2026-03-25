@@ -520,6 +520,10 @@ button {
   color: var(--foreground);
 }
 
+.file-filter-field {
+  margin-bottom: 0.85rem;
+}
+
 .text-field:focus {
   outline: none;
   border-color: rgba(45, 124, 105, 0.45);
@@ -699,6 +703,10 @@ button {
   flex: 1;
   min-height: 0;
   max-height: none;
+}
+
+.strategy-file-list {
+  margin-top: 0.85rem;
 }
 
 .file-row,

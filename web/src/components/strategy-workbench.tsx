@@ -11,6 +11,7 @@ import {
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { Lock, LockOpen, RotateCcw } from "lucide-react";
 
+import { StrategyFilesPanel } from "@/components/strategy-files-panel";
 import type {
   ReplayReport,
   StrategyDecisionGroup,
@@ -82,13 +83,6 @@ async function getJson<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
   }
 
   return body;
-}
-
-function fileStamp(updatedAt: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(updatedAt));
 }
 
 function strategyDisplayName(path: string | null): string {
@@ -1376,51 +1370,26 @@ export function StrategyWorkbench() {
       </section>
 
       <section className="command-grid">
-        <div className="panel command-panel-files">
-          <div className="panel-heading">
-            <div>
-              <h2>Strategy Files</h2>
-              <p>Workspace scan across `artifacts/` and any other subdirectory.</p>
-            </div>
-            <button
-              className="ghost-button"
-              type="button"
-              onClick={() =>
-                void runWithUnsavedChangesGuard(
-                  "reload the strategy list",
-                  "Refreshing will rescan the workspace and reload the selected strategy from disk.",
-                  async () => refreshFiles(),
-                )
-              }
-            >
-              Refresh
-            </button>
-          </div>
-          <div className="file-list">
-            {files.map((file) => (
-              <button
-                key={file.path}
-                className={`file-row ${selectedPath === file.path ? "file-row-active" : ""}`}
-                type="button"
-                onClick={() =>
-                  void runWithUnsavedChangesGuard(
-                    "load another strategy file",
-                    `Loading ${file.name} will replace the current strategy in the workbench.`,
-                    async () => loadStrategy(file.path),
-                  )
-                }
-              >
-                <span>
-                  <span className="file-name">{file.name}</span>
-                  <span className="file-path">{file.path}</span>
-                </span>
-                <span className="file-meta">
-                  {file.infoSetCount} infosets • {fileStamp(file.updatedAt)}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <StrategyFilesPanel
+          className="command-panel-files"
+          description="Workspace scan across `artifacts/` and any other subdirectory."
+          files={files}
+          selectedPath={selectedPath}
+          onRefresh={() =>
+            runWithUnsavedChangesGuard(
+              "reload the strategy list",
+              "Refreshing will rescan the workspace and reload the selected strategy from disk.",
+              async () => refreshFiles(),
+            )
+          }
+          onSelect={(file) =>
+            runWithUnsavedChangesGuard(
+              "load another strategy file",
+              `Loading ${file.name} will replace the current strategy in the workbench.`,
+              async () => loadStrategy(file.path),
+            )
+          }
+        />
 
         <div className="panel command-panel-save">
           <div className="panel-heading">

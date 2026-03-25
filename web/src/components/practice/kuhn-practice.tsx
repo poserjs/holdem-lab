@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { KuhnPracticeTable } from "@/components/practice/KuhnPracticeTable";
+import { StrategyFilesPanel } from "@/components/strategy-files-panel";
 import {
   applyHeroAction,
   averageUtility,
@@ -42,13 +43,6 @@ async function getJson<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
   }
 
   return body;
-}
-
-function fileStamp(updatedAt: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(updatedAt));
 }
 
 function strategyDisplayName(path: string | null): string {
@@ -284,35 +278,15 @@ export function KuhnPractice() {
       </section>
 
       <section className="practice-command-grid" ref={commandGridRef}>
-        <div className="panel practice-command-panel-files" style={cappedPanelStyle}>
-          <div className="panel-heading">
-            <div>
-              <h2>Strategy Files</h2>
-              <p>Choose the robot mix from any saved `kuhn_poker` export in the workspace.</p>
-            </div>
-            <button className="ghost-button" type="button" onClick={() => void refreshFiles()}>
-              Refresh
-            </button>
-          </div>
-          <div className="file-list">
-            {files.map((file) => (
-              <button
-                key={file.path}
-                className={`file-row ${selectedPath === file.path ? "file-row-active" : ""}`}
-                type="button"
-                onClick={() => void loadStrategy(file.path)}
-              >
-                <span>
-                  <span className="file-name">{file.name}</span>
-                  <span className="file-path">{file.path}</span>
-                </span>
-                <span className="file-meta">
-                  {file.infoSetCount} infosets • {fileStamp(file.updatedAt)}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <StrategyFilesPanel
+          className="practice-command-panel-files"
+          style={cappedPanelStyle}
+          description="Choose the robot mix from any saved `kuhn_poker` export in the workspace."
+          files={files}
+          selectedPath={selectedPath}
+          onRefresh={() => refreshFiles()}
+          onSelect={(file) => loadStrategy(file.path)}
+        />
 
         <div className="panel practice-command-panel-setup" ref={setupPanelRef}>
           <div className="panel-heading">
