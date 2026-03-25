@@ -1,0 +1,9 @@
+/* @ts-self-types="./holdem_cfr_kuhn.d.ts" */
+
+import * as wasm from "./holdem_cfr_kuhn_bg.wasm";
+import { __wbg_set_wasm } from "./holdem_cfr_kuhn_bg.js";
+__wbg_set_wasm(wasm);
+wasm.__wbindgen_start();
+export {
+    initialize_panic_hook, optimize_engine, replay_engine, train_engine
+} from "./holdem_cfr_kuhn_bg.js";

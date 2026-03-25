@@ -3,53 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { StrategyFilesPanel } from "@/components/strategy-files-panel";
+import { executeEngineCommand } from "@/lib/engine-client";
 import { buildStrategyPathSuggestion } from "@/lib/strategy-directory";
+import { engineBackendLabel, type EngineBackend } from "@/lib/engine-types";
+import { listStrategies } from "@/lib/strategy-storage";
 import type { StrategyFileEntry } from "@/lib/strategy-types";
 
-type StrategiesResponse = {
-  files: StrategyFileEntry[];
-  error?: string;
-};
-
-type TrainResponse = {
-  path: string;
-  error?: string;
-};
-
 type StrategyTrainerProps = {
+  engineBackend: EngineBackend;
   strategyDirectory: string;
   selectedStrategyPath: string | null;
   onSelectedStrategyPathChange: (path: string | null) => void;
 };
 
 const integerFormatter = new Intl.NumberFormat("en-US");
-
-async function getJson<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
-  const response = await fetch(input, {
-    ...init,
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
-
-  const body = (await response.json()) as T & { error?: string };
-  if (!response.ok) {
-    throw new Error(body.error ?? "Request failed.");
-  }
-
-  return body;
-}
-
-function strategyDisplayName(path: string | null): string {
-  if (!path) {
-    return "None";
-  }
-
-  const fileName = path.split("/").pop() ?? path;
-  return fileName.replace(/\.json$/i, "") || fileName;
-}
 
 function formatInteger(value: number): string {
   return integerFormatter.format(value);
@@ -73,6 +40,7 @@ function MetricTile({
 }
 
 export function StrategyTrainer({
+  engineBackend,
   strategyDirectory,
   selectedStrategyPath,
   onSelectedStrategyPathChange,
@@ -116,16 +84,14 @@ export function StrategyTrainer({
       setError(null);
 
       try {
-        const data = await getJson<StrategiesResponse>(
-          `/api/strategies?directory=${encodeURIComponent(strategyDirectory)}`,
-        );
-        setFiles(data.files);
+        const nextFiles = await listStrategies(strategyDirectory);
+        setFiles(nextFiles);
 
         const currentSelection = preferredPath ?? selectedStrategyPath ?? selectedPathRef.current;
         const nextSelection =
-          currentSelection && data.files.some((file) => file.path === currentSelection)
+          currentSelection && nextFiles.some((file) => file.path === currentSelection)
             ? currentSelection
-            : data.files[0]?.path ?? null;
+            : nextFiles[0]?.path ?? null;
 
         selectedPathRef.current = nextSelection;
         setSelectedPath(nextSelection);
@@ -177,18 +143,21 @@ export function StrategyTrainer({
     setNotice(null);
 
     try {
-      const data = await getJson<TrainResponse>("/api/train", {
-        method: "POST",
-        body: JSON.stringify({
-          path: outputPath,
-          iterations: Number(iterations),
-        }),
+      const response = await executeEngineCommand(engineBackend, {
+        command: "train",
+        path: outputPath,
+        iterations: Number(iterations),
       });
+      if (response.command !== "train") {
+        throw new Error("Unexpected engine response.");
+      }
 
-      setOutputPath(data.path);
-      await refreshFiles(data.path);
+      setOutputPath(response.path);
+      await refreshFiles(response.path);
       setNotice(
-        `Trained ${formatInteger(Number(iterations))} iterations and wrote ${data.path}.`,
+        `Trained ${formatInteger(Number(iterations))} iterations with ${engineBackendLabel(
+          engineBackend,
+        )} and wrote ${response.path}.`,
       );
     } catch (trainError) {
       setError(trainError instanceof Error ? trainError.message : "Training failed.");
@@ -214,14 +183,14 @@ export function StrategyTrainer({
         <div>
           <p className="eyebrow">Fresh Strategy Builder</p>
           <p className="hero-copy">
-            Train a brand new Kuhn strategy from scratch with the Rust engine, write it
-            into the workspace, and keep the existing strategy list visible while you decide
-            where the next export should land.
+            Train a brand new Kuhn strategy from scratch with the selected execution
+            backend, write it into the workspace, and keep the existing strategy list
+            visible while you decide where the next export should land.
           </p>
         </div>
         <div className="hero-metrics">
           <MetricTile label="Files" value={files.length.toString()} />
-          <MetricTile label="Selected" value={strategyDisplayName(selectedPath)} />
+          <MetricTile label="Engine" value={engineBackendLabel(engineBackend)} />
           <MetricTile
             label="Iterations"
             value={formatInteger(Number(iterations) || 0)}
@@ -250,7 +219,7 @@ export function StrategyTrainer({
               <h2>Train</h2>
               <p>Run CFR from scratch and create a new JSON strategy file.</p>
             </div>
-            <span className="pill">Fresh run</span>
+            <span className="pill">{engineBackendLabel(engineBackend)}</span>
           </div>
 
           <label className="field-label" htmlFor="train-iterations">

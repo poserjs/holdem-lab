@@ -28,6 +28,10 @@
 //! ```
 
 pub mod cfr;
+pub mod engine;
 pub mod game;
 pub mod games;
 pub mod replay;
+
+#[cfg(target_arch = "wasm32")]
+mod wasm;

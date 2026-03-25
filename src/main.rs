@@ -6,9 +6,11 @@ use std::{
 
 use clap::{Args as ClapArgs, Parser, Subcommand, ValueEnum};
 
-use holdem_cfr_kuhn::cfr::{CfrTrainer, StrategyReport};
-use holdem_cfr_kuhn::games::kuhn::KuhnPoker;
-use holdem_cfr_kuhn::replay::{PolicyProfile, ReplayReport, replay_strategy};
+use holdem_cfr_kuhn::cfr::StrategyReport;
+use holdem_cfr_kuhn::engine::{
+    OptimizeRequest, ReplayRequest, TrainRequest, optimize, replay, train,
+};
+use holdem_cfr_kuhn::replay::ReplayReport;
 
 /// Train or replay a Kuhn poker strategy exported as JSON.
 #[derive(Debug, Parser)]
@@ -96,16 +98,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 fn run_training(args: TrainArgs) -> Result<(), Box<dyn Error>> {
-    if args.iterations == 0 {
-        return Err("iterations must be greater than zero".into());
-    }
-
-    // The CLI uses the reusable trainer exactly the same way downstream code
-    // would, which makes `main` a good high-level example for new readers.
-    let mut trainer = CfrTrainer::new(KuhnPoker);
-    trainer.train(args.iterations);
-
-    let report = trainer.export_average_strategy(args.iterations);
+    let report = train(TrainRequest {
+        iterations: args.iterations,
+    })?;
     let json = serde_json::to_string_pretty(&report)?;
 
     if let Some(parent) = args
@@ -127,19 +122,13 @@ fn run_training(args: TrainArgs) -> Result<(), Box<dyn Error>> {
 }
 
 fn run_optimize(args: OptimizeArgs) -> Result<(), Box<dyn Error>> {
-    if args.iterations == 0 {
-        return Err("iterations must be greater than zero".into());
-    }
-
     let output_path = args.output.unwrap_or_else(|| args.input.clone());
     let json = fs::read_to_string(&args.input)?;
     let report: StrategyReport = serde_json::from_str(&json)?;
-
-    let mut trainer = CfrTrainer::from_strategy_report(KuhnPoker, &report)?;
-    trainer.train(args.iterations);
-
-    let total_iterations = report.iterations.saturating_add(args.iterations);
-    let optimized_report = trainer.export_average_strategy(total_iterations);
+    let optimized_report = optimize(OptimizeRequest {
+        iterations: args.iterations,
+        strategy: report,
+    })?;
     let optimized_json = serde_json::to_string_pretty(&optimized_report)?;
 
     if let Some(parent) = output_path
@@ -165,14 +154,13 @@ fn run_optimize(args: OptimizeArgs) -> Result<(), Box<dyn Error>> {
 }
 
 fn run_replay(args: ReplayArgs) -> Result<(), Box<dyn Error>> {
-    if args.hands == 0 {
-        return Err("hands must be greater than zero".into());
-    }
-
     let json = fs::read_to_string(&args.input)?;
     let report: StrategyReport = serde_json::from_str(&json)?;
-    let profile = PolicyProfile::try_from(report)?;
-    let replay = replay_strategy(&KuhnPoker, &profile, args.hands, args.seed)?;
+    let replay = replay(ReplayRequest {
+        hands: args.hands,
+        seed: args.seed,
+        strategy: report,
+    })?;
 
     match args.format {
         ReplayFormat::Text => print_replay_text(&args.input, &replay),

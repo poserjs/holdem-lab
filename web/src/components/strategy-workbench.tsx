@@ -17,7 +17,14 @@ import type {
 import { Lock, LockOpen, RotateCcw } from "lucide-react";
 
 import { StrategyFilesPanel } from "@/components/strategy-files-panel";
+import { executeEngineCommand } from "@/lib/engine-client";
 import { buildStrategyPathSuggestion } from "@/lib/strategy-directory";
+import { engineBackendLabel, type EngineBackend } from "@/lib/engine-types";
+import {
+  listStrategies,
+  loadStrategy as loadStrategyFile,
+  saveStrategy as saveStrategyFile,
+} from "@/lib/strategy-storage";
 import type {
   ReplayReport,
   StrategyDecisionGroup,
@@ -41,31 +48,6 @@ import {
 } from "@/lib/strategy-utils";
 import type { StrategyHistoryTreeNode } from "@/lib/strategy-utils";
 
-type StrategiesResponse = {
-  files: StrategyFileEntry[];
-  error?: string;
-};
-
-type StrategyResponse = {
-  strategy: StrategyReport;
-  error?: string;
-};
-
-type SaveResponse = {
-  path: string;
-  error?: string;
-};
-
-type ReplayResponse = {
-  replay: ReplayReport;
-  error?: string;
-};
-
-type OptimizeResponse = {
-  path: string;
-  error?: string;
-};
-
 type UnsavedChangesChoice = "save" | "discard" | "cancel";
 
 type UnsavedChangesPrompt = {
@@ -80,28 +62,11 @@ export type StrategyWorkbenchHandle = {
 };
 
 type StrategyWorkbenchProps = {
+  engineBackend: EngineBackend;
   strategyDirectory: string;
   selectedStrategyPath: string | null;
   onSelectedStrategyPathChange: (path: string | null) => void;
 };
-
-async function getJson<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
-  const response = await fetch(input, {
-    ...init,
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
-
-  const body = (await response.json()) as T & { error?: string };
-  if (!response.ok) {
-    throw new Error(body.error ?? "Request failed.");
-  }
-
-  return body;
-}
 
 function strategyDisplayName(path: string | null): string {
   if (!path) {
@@ -867,7 +832,12 @@ function ReplayResultsPanel({ replay }: { replay: ReplayReport }) {
 
 export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWorkbenchProps>(
   function StrategyWorkbench(
-    { strategyDirectory, selectedStrategyPath, onSelectedStrategyPathChange },
+    {
+      engineBackend,
+      strategyDirectory,
+      selectedStrategyPath,
+      onSelectedStrategyPathChange,
+    },
     ref,
   ) {
   const defaultSavePath = buildStrategyPathSuggestion(strategyDirectory);
@@ -979,17 +949,15 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
       setNotice(null);
 
       try {
-        const data = await getJson<StrategyResponse>(
-          `/api/strategies/content?path=${encodeURIComponent(path)}`,
-        );
-        const rootId = buildDecisionTree(data.strategy)[0]?.id;
+        const strategy = await loadStrategyFile(path);
+        const rootId = buildDecisionTree(strategy)[0]?.id;
         selectedPathRef.current = path;
         startTransition(() => {
-          setStrategy(data.strategy);
-          setBaselineStrategy(data.strategy);
+          setStrategy(strategy);
+          setBaselineStrategy(strategy);
           setSelectedPath(path);
           setSavePath(path);
-          setOptimizeIterations((current) => current || data.strategy.iterations.toString());
+          setOptimizeIterations((current) => current || strategy.iterations.toString());
           setExpandedNodeIds(new Set(rootId ? [rootId] : []));
           setReplayReport(null);
           setDirty(false);
@@ -1012,16 +980,14 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
       setError(null);
 
       try {
-        const data = await getJson<StrategiesResponse>(
-          `/api/strategies?directory=${encodeURIComponent(strategyDirectory)}`,
-        );
-        setFiles(data.files);
+        const nextFiles = await listStrategies(strategyDirectory);
+        setFiles(nextFiles);
 
         const currentSelection = preferredPath ?? selectedStrategyPath ?? selectedPathRef.current;
         const nextSelection =
-          (currentSelection && data.files.some((file) => file.path === currentSelection)
+          (currentSelection && nextFiles.some((file) => file.path === currentSelection)
             ? currentSelection
-            : data.files[0]?.path ?? null);
+            : nextFiles[0]?.path ?? null);
 
         if (nextSelection) {
           await loadStrategy(nextSelection, {
@@ -1110,17 +1076,11 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
       setNotice(null);
 
       try {
-        const data = await getJson<SaveResponse>("/api/strategies/save", {
-          method: "POST",
-          body: JSON.stringify({
-            path: savePath,
-            strategy,
-          }),
-        });
+        const path = await saveStrategyFile(savePath, strategy);
 
-        await refreshFiles(data.path);
+        await refreshFiles(path);
 
-        setNotice(preferredNotice ?? `Saved to ${data.path}`);
+        setNotice(preferredNotice ?? `Saved to ${path}`);
         setDirty(false);
         return true;
       } catch (saveError) {
@@ -1243,16 +1203,22 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
     setNotice(null);
 
     try {
-      const data = await getJson<ReplayResponse>("/api/replay", {
-        method: "POST",
-        body: JSON.stringify({
-          hands: Number(hands),
-          seed: Number(seed),
-          strategy,
-        }),
+      const response = await executeEngineCommand(engineBackend, {
+        command: "replay",
+        hands: Number(hands),
+        seed: Number(seed),
+        strategy,
       });
-      setReplayReport(data.replay);
-      setNotice(`Replay finished for ${formatInteger(data.replay.hands)} hands.`);
+      if (response.command !== "replay") {
+        throw new Error("Unexpected engine response.");
+      }
+
+      setReplayReport(response.replay);
+      setNotice(
+        `Replay finished for ${formatInteger(response.replay.hands)} hands with ${engineBackendLabel(
+          engineBackend,
+        )}.`,
+      );
     } catch (replayError) {
       setError(replayError instanceof Error ? replayError.message : "Replay failed.");
     } finally {
@@ -1271,17 +1237,20 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
     setNotice(null);
 
     try {
-      const data = await getJson<OptimizeResponse>("/api/optimize", {
-        method: "POST",
-        body: JSON.stringify({
-          path,
-          iterations: Number(optimizeIterations),
-          strategy,
-        }),
+      const response = await executeEngineCommand(engineBackend, {
+        command: "optimize",
+        path,
+        iterations: Number(optimizeIterations),
+        strategy,
       });
+      if (response.command !== "optimize") {
+        throw new Error("Unexpected engine response.");
+      }
 
-      await refreshFiles(data.path);
-      setNotice(`Optimized and reloaded ${data.path}`);
+      await refreshFiles(response.path);
+      setNotice(
+        `Optimized and reloaded ${response.path} with ${engineBackendLabel(engineBackend)}.`,
+      );
       setDirty(false);
     } catch (optimizeError) {
       setError(
@@ -1414,14 +1383,14 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
             Load any saved JSON strategy from this workspace, inspect its decision
             tree, tune action probabilities by dragging split bars, save a new variant,
             optimize it with another CFR pass, and replay it through the existing
-            Rust engine.
+            {` ${engineBackendLabel(engineBackend)} backend.`}
           </p>
         </div>
         <div className="hero-metrics">
           <MetricTile label="Files" value={files.length.toString()} />
           <MetricTile
-            label="Infosets"
-            value={strategy ? strategy.info_sets.length.toString() : "0"}
+            label="Engine"
+            value={engineBackendLabel(engineBackend)}
           />
           <MetricTile
             label="Iterations"
@@ -1493,9 +1462,12 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
           <div className="panel-heading">
             <div>
               <h2>Replay</h2>
-              <p>Run the currently edited strategy through the Rust replay command.</p>
+              <p>
+                Run the currently edited strategy through the selected replay
+                backend.
+              </p>
             </div>
-            <span className="pill">Exact + sampled</span>
+            <span className="pill">{engineBackendLabel(engineBackend)}</span>
           </div>
           <div className="field-grid">
             <label className="field">
@@ -1535,7 +1507,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
               <h2>Optimize</h2>
               <p>Run CFR from the currently loaded strategy file, save it, and reload it.</p>
             </div>
-            <span className="pill">Starts from current mix</span>
+            <span className="pill">{engineBackendLabel(engineBackend)}</span>
           </div>
           <label className="field-label" htmlFor="optimize-iterations">
             Iterations

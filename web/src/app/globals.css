@@ -45,7 +45,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -550,6 +551,10 @@ button {
   color: var(--foreground);
 }
 
+select.text-field {
+  appearance: none;
+}
+
 .file-filter-field {
   margin-bottom: 0.85rem;
 }
@@ -631,6 +636,10 @@ button {
 .settings-preview-list {
   display: grid;
   gap: 0.75rem;
+}
+
+.settings-preview-list-spaced {
+  margin-top: 0.9rem;
 }
 
 .modal-backdrop {

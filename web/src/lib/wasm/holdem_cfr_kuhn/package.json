@@ -1,0 +1,17 @@
+{
+  "name": "holdem_cfr_kuhn",
+  "type": "module",
+  "version": "0.1.0",
+  "files": [
+    "holdem_cfr_kuhn_bg.wasm",
+    "holdem_cfr_kuhn.js",
+    "holdem_cfr_kuhn_bg.js",
+    "holdem_cfr_kuhn.d.ts"
+  ],
+  "main": "holdem_cfr_kuhn.js",
+  "types": "holdem_cfr_kuhn.d.ts",
+  "sideEffects": [
+    "./holdem_cfr_kuhn.js",
+    "./snippets/*"
+  ]
+}

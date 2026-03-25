@@ -5,10 +5,21 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { KuhnPractice } from "@/components/practice/kuhn-practice";
 import { StrategyTrainer } from "@/components/strategy-trainer";
 import {
+  persistExecutionBackend,
+  readStoredExecutionBackend,
+  subscribeToStoredExecutionBackend,
+} from "@/lib/execution-backend";
+import {
   DEFAULT_STRATEGY_DIRECTORY,
   buildStrategyPathSuggestion,
   normalizeStrategyDirectory,
 } from "@/lib/strategy-directory";
+import {
+  DEFAULT_ENGINE_BACKEND,
+  ENGINE_BACKEND_OPTIONS,
+  engineBackendLabel,
+  type EngineBackend,
+} from "@/lib/engine-types";
 import {
   StrategyWorkbench,
   type StrategyWorkbenchHandle,
@@ -54,17 +65,29 @@ function persistStrategyDirectory(directory: string) {
   window.dispatchEvent(new Event(STRATEGY_DIRECTORY_STORAGE_EVENT));
 }
 
+function subscribeToHydrationState(): () => void {
+  return () => {};
+}
+
 function StrategySettings({
   activeDirectory,
   draftDirectory,
+  activeExecutionBackend,
+  draftExecutionBackend,
   onApply,
   onDraftDirectoryChange,
+  onDraftExecutionBackendChange,
+  onApplyExecutionBackend,
   onReset,
 }: {
   activeDirectory: string;
   draftDirectory: string;
+  activeExecutionBackend: EngineBackend;
+  draftExecutionBackend: EngineBackend;
   onApply: () => void;
   onDraftDirectoryChange: (value: string) => void;
+  onDraftExecutionBackendChange: (value: EngineBackend) => void;
+  onApplyExecutionBackend: () => void;
   onReset: () => void;
 }) {
   const previewDirectory = normalizeStrategyDirectory(draftDirectory);
@@ -88,8 +111,10 @@ function StrategySettings({
             <span className="metric-value">{activeDirectory}</span>
           </div>
           <div className="metric-tile">
-            <span className="metric-label">Root Syntax</span>
-            <span className="metric-value">/path/from/root</span>
+            <span className="metric-label">Engine Backend</span>
+            <span className="metric-value">
+              {engineBackendLabel(activeExecutionBackend)}
+            </span>
           </div>
           <div className="metric-tile metric-tile-accent">
             <span className="metric-label">Save Suggestion</span>
@@ -149,26 +174,58 @@ function StrategySettings({
         <div className="panel">
           <div className="panel-heading">
             <div>
-              <h2>Preview</h2>
-              <p>These values apply after you save the directory setting.</p>
+              <h2>Execution Backend</h2>
+              <p>
+                Choose whether Train, Replay, and Optimize should use the native server
+                executable or the in-browser WASM worker.
+              </p>
             </div>
           </div>
 
-          <div className="settings-preview-list">
+          <label className="field-label" htmlFor="execution-backend">
+            Engine selection
+          </label>
+          <select
+            id="execution-backend"
+            className="text-field"
+            value={draftExecutionBackend}
+            onChange={(event) =>
+              onDraftExecutionBackendChange(event.target.value as EngineBackend)
+            }
+          >
+            {ENGINE_BACKEND_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+
+          <div className="settings-preview-list settings-preview-list-spaced">
             <div className="metric-tile">
-              <span className="metric-label">Directory Scan</span>
-              <span className="metric-value">{previewDirectory}</span>
+              <span className="metric-label">Active Backend</span>
+              <span className="metric-value">
+                {engineBackendLabel(activeExecutionBackend)}
+              </span>
             </div>
             <div className="metric-tile">
-              <span className="metric-label">Suggested Save Path</span>
+              <span className="metric-label">Pending Backend</span>
               <span className="metric-value">
-                {buildStrategyPathSuggestion(previewDirectory)}
+                {engineBackendLabel(draftExecutionBackend)}
               </span>
             </div>
           </div>
 
+          <button
+            className="primary-button settings-primary-button"
+            type="button"
+            onClick={onApplyExecutionBackend}
+          >
+            Apply Backend
+          </button>
+
           <p className="panel-note">
-            Explore and Practice will both refresh from the directory you set here.
+            {ENGINE_BACKEND_OPTIONS.find((option) => option.value === draftExecutionBackend)
+              ?.description ?? ""}
           </p>
         </div>
       </section>
@@ -190,9 +247,27 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
     readStoredStrategyDirectory,
     () => DEFAULT_STRATEGY_DIRECTORY,
   );
+  const executionBackend = useSyncExternalStore(
+    subscribeToStoredExecutionBackend,
+    readStoredExecutionBackend,
+    readStoredExecutionBackend,
+  );
+  const hasHydratedSettings = useSyncExternalStore(
+    subscribeToHydrationState,
+    () => true,
+    () => false,
+  );
   const [strategyDirectoryDraft, setStrategyDirectoryDraft] = useState<string | null>(null);
+  const [executionBackendDraft, setExecutionBackendDraft] = useState<EngineBackend | null>(null);
   const workbenchRef = useRef<StrategyWorkbenchHandle | null>(null);
-  const strategyDirectoryInput = strategyDirectoryDraft ?? strategyDirectory;
+  const activeStrategyDirectory = hasHydratedSettings
+    ? strategyDirectory
+    : DEFAULT_STRATEGY_DIRECTORY;
+  const activeExecutionBackend = hasHydratedSettings
+    ? executionBackend
+    : DEFAULT_ENGINE_BACKEND;
+  const strategyDirectoryInput = strategyDirectoryDraft ?? activeStrategyDirectory;
+  const executionBackendInput = executionBackendDraft ?? activeExecutionBackend;
 
   async function activateTab(tab: LabTab) {
     if (tab === activeTab) {
@@ -240,6 +315,11 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
   function applyStrategyDirectory() {
     persistStrategyDirectory(strategyDirectoryInput);
     setStrategyDirectoryDraft(null);
+  }
+
+  function applyExecutionBackend() {
+    persistExecutionBackend(executionBackendInput);
+    setExecutionBackendDraft(null);
   }
 
   function resetStrategyDirectory() {
@@ -297,7 +377,8 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
       {mountedTabs.train && (
         <div hidden={activeTab !== "train"} aria-hidden={activeTab !== "train"}>
           <StrategyTrainer
-            strategyDirectory={strategyDirectory}
+            engineBackend={activeExecutionBackend}
+            strategyDirectory={activeStrategyDirectory}
             selectedStrategyPath={selectedStrategyPath}
             onSelectedStrategyPathChange={setSelectedStrategyPath}
           />
@@ -308,7 +389,8 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
         <div hidden={activeTab !== "explore"} aria-hidden={activeTab !== "explore"}>
           <StrategyWorkbench
             ref={workbenchRef}
-            strategyDirectory={strategyDirectory}
+            engineBackend={activeExecutionBackend}
+            strategyDirectory={activeStrategyDirectory}
             selectedStrategyPath={selectedStrategyPath}
             onSelectedStrategyPathChange={setSelectedStrategyPath}
           />
@@ -319,7 +401,7 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
         <div hidden={activeTab !== "practice"} aria-hidden={activeTab !== "practice"}>
           <KuhnPractice
             isActive={activeTab === "practice"}
-            strategyDirectory={strategyDirectory}
+            strategyDirectory={activeStrategyDirectory}
             selectedStrategyPath={selectedStrategyPath}
             onSelectedStrategyPathChange={setSelectedStrategyPath}
           />
@@ -329,10 +411,14 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
       {mountedTabs.settings && (
         <div hidden={activeTab !== "settings"} aria-hidden={activeTab !== "settings"}>
           <StrategySettings
-            activeDirectory={strategyDirectory}
+            activeDirectory={activeStrategyDirectory}
             draftDirectory={strategyDirectoryInput}
+            activeExecutionBackend={activeExecutionBackend}
+            draftExecutionBackend={executionBackendInput}
             onApply={applyStrategyDirectory}
             onDraftDirectoryChange={setStrategyDirectoryDraft}
+            onDraftExecutionBackendChange={setExecutionBackendDraft}
+            onApplyExecutionBackend={applyExecutionBackend}
             onReset={resetStrategyDirectory}
           />
         </div>
