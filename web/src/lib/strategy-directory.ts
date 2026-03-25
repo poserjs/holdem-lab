@@ -1,4 +1,4 @@
-export const DEFAULT_STRATEGY_DIRECTORY = "/artifacts";
+export const DEFAULT_STRATEGY_DIRECTORY = "strategies";
 
 export function normalizeStrategyDirectory(input: string): string {
   const normalized = input.trim().replaceAll("\\", "/").replace(/\/{2,}/g, "/");

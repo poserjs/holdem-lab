@@ -278,8 +278,8 @@ export function StrategyTrainer({
 
           <p className="panel-note">
             The output must stay inside this workspace. Use a relative path like{" "}
-            <strong>artifacts/kuhn_strategy.json</strong> or a workspace-root path like{" "}
-            <strong>/artifacts/kuhn_strategy.json</strong>.
+            <strong>strategies/kuhn_strategy.json</strong> or a workspace-root path like{" "}
+            <strong>/strategies/kuhn_strategy.json</strong>.
           </p>
 
           <button

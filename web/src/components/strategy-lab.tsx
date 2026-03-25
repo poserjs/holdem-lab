@@ -107,8 +107,8 @@ function StrategySettings({
               <h2>Strategy Directory</h2>
               <p>
                 Use <strong>/</strong> for the workspace root, a subdirectory like{" "}
-                <strong>artifacts</strong>, or a workspace-root path like{" "}
-                <strong>/artifacts/kuhn</strong>.
+                <strong>strategies</strong>, or a workspace-root path like{" "}
+                <strong>/strategies/kuhn</strong>.
               </p>
             </div>
             <span className="pill">Stored in this browser</span>
@@ -141,7 +141,7 @@ function StrategySettings({
 
           <p className="panel-note">
             The lab keeps strategy paths inside the current workspace. Root-style entries such as{" "}
-            <strong>/artifacts</strong> are interpreted relative to this project root, not your
+            <strong>/strategies</strong> are interpreted relative to this project root, not your
             machine&apos;s filesystem root.
           </p>
         </div>

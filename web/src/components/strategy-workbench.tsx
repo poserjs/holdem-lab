@@ -1479,8 +1479,8 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
           />
           <p className="panel-note">
             Default strategy directory: <strong>{strategyDirectory}</strong>. You can save with a
-            workspace-relative path like <strong>artifacts/kuhn_strategy.json</strong> or a
-            workspace-root path like <strong>/artifacts/kuhn_strategy.json</strong>.
+            workspace-relative path like <strong>strategies/kuhn_strategy.json</strong> or a
+            workspace-root path like <strong>/strategies/kuhn_strategy.json</strong>.
           </p>
           {renderPrimaryActionButton({
             label: "Save Strategy",
