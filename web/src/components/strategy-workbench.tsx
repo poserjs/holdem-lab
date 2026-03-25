@@ -12,6 +12,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { Lock, LockOpen, RotateCcw } from "lucide-react";
 
 import type {
+  ReplayReport,
   StrategyDecisionGroup,
   StrategyFileEntry,
   StrategyActionReport,
@@ -49,10 +50,7 @@ type SaveResponse = {
 };
 
 type ReplayResponse = {
-  replay: {
-    hands: number;
-    seed: number;
-  };
+  replay: ReplayReport;
   error?: string;
 };
 
@@ -95,6 +93,11 @@ function fileStamp(updatedAt: string): string {
 
 function formatRegret(value: number): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}`;
+}
+
+function formatUtility(value: number): string {
+  const normalized = Object.is(value, -0) ? 0 : value;
+  return `${normalized >= 0 ? "+" : ""}${normalized.toFixed(4)}`;
 }
 
 function probabilityEquals(left: StrategyActionReport[], right: StrategyActionReport[]): boolean {
@@ -762,6 +765,62 @@ function RangeMatrix({
   );
 }
 
+function ReplayResultsPanel({ replay }: { replay: ReplayReport }) {
+  const metrics = [
+    {
+      title: "Saved expected",
+      values: replay.saved_expected_utilities,
+    },
+    {
+      title: "Exact expected",
+      values: replay.exact_expected_utilities,
+    },
+    {
+      title: "Sample average",
+      values: replay.simulated_average_utilities,
+    },
+    {
+      title: "Sample total",
+      values: replay.simulated_total_utilities,
+    },
+  ];
+
+  return (
+    <section className="panel replay-results-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Replay Results</h2>
+          <p>
+            Latest sampled run for {replay.game} with {replay.hands.toLocaleString()} hands.
+          </p>
+        </div>
+        <div className="panel-heading-controls">
+          <span className="pill">Seed {replay.seed}</span>
+          <span className="pill">Players {replay.players.length}</span>
+        </div>
+      </div>
+
+      <div className="result-grid">
+        {metrics.map((metric) => (
+          <div key={metric.title} className="result-card">
+            <h3>{metric.title}</h3>
+            <div className="result-lines">
+              {replay.players.map((player, index) => (
+                <div key={`${metric.title}-${player}-${index}`} className="result-line">
+                  <span className="result-player">{player}</span>
+                  <span className="result-number">
+                    {formatUtility(metric.values[index] ?? 0)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function StrategyWorkbench() {
   const [hasMounted, setHasMounted] = useState(false);
   const [files, setFiles] = useState<StrategyFileEntry[]>([]);
@@ -777,6 +836,7 @@ export function StrategyWorkbench() {
   const [showCardsAndPercentages, setShowCardsAndPercentages] = useState(true);
   const [hands, setHands] = useState("100000");
   const [seed, setSeed] = useState("7");
+  const [replayReport, setReplayReport] = useState<ReplayReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -861,6 +921,7 @@ export function StrategyWorkbench() {
           setSavePath(path);
           setOptimizeIterations((current) => current || data.strategy.iterations.toString());
           setExpandedNodeIds(new Set(rootId ? [rootId] : []));
+          setReplayReport(null);
           setDirty(false);
         });
       } catch (loadError) {
@@ -896,6 +957,7 @@ export function StrategyWorkbench() {
           setSelectedPath(null);
           setSavePath("");
           setOptimizeIterations("100000");
+          setReplayReport(null);
         }
       } catch (loadError) {
         setError(loadError instanceof Error ? loadError.message : "Failed to load files.");
@@ -1019,6 +1081,7 @@ export function StrategyWorkbench() {
           strategy,
         }),
       });
+      setReplayReport(data.replay);
       setNotice(`Replay finished for ${data.replay.hands.toLocaleString()} hands.`);
     } catch (replayError) {
       setError(replayError instanceof Error ? replayError.message : "Replay failed.");
@@ -1104,6 +1167,7 @@ export function StrategyWorkbench() {
       setStrategy(nextStrategy);
       setDirty(true);
       setSelectedInfoSetKey(infoSetKey);
+      setReplayReport(null);
     });
   }
 
@@ -1116,6 +1180,7 @@ export function StrategyWorkbench() {
     setStrategy(nextStrategy);
     setDirty(true);
     setSelectedInfoSetKey(infoSetKey);
+    setReplayReport(null);
   }
 
   function handleResetInfoSet(infoSetKey: string) {
@@ -1140,6 +1205,7 @@ export function StrategyWorkbench() {
     setStrategy(nextStrategy);
     setDirty(true);
     setSelectedInfoSetKey(infoSetKey);
+    setReplayReport(null);
   }
 
   if (!hasMounted) {
@@ -1532,6 +1598,8 @@ export function StrategyWorkbench() {
           ) : null}
         </section>
       </section>
+
+      {replayReport ? <ReplayResultsPanel replay={replayReport} /> : null}
 
       {unsavedChangesPrompt ? (
         <UnsavedChangesDialog
