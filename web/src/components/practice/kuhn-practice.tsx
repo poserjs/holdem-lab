@@ -13,6 +13,8 @@ import {
   dealNextHand,
   formatDelta,
   getHeroStrategyHint,
+  type PracticeCardFilter,
+  type PracticePlayerFilter,
   type PracticeSession,
 } from "@/lib/kuhn/practice";
 import type { StrategyFileEntry, StrategyReport } from "@/lib/strategy-types";
@@ -54,6 +56,29 @@ function strategyDisplayName(path: string | null): string {
   return fileName.replace(/\.json$/i, "") || fileName;
 }
 
+function practicePlayerFilterLabel(filter: PracticePlayerFilter): string {
+  if (filter === 0) {
+    return "Player 0";
+  }
+
+  if (filter === 1) {
+    return "Player 1";
+  }
+
+  return "Any player";
+}
+
+function practiceCardFilterLabel(filter: PracticeCardFilter): string {
+  return filter === "any" ? "Any card" : filter;
+}
+
+function practiceFilterSummary(
+  playerFilter: PracticePlayerFilter,
+  cardFilter: PracticeCardFilter,
+): string {
+  return `${practicePlayerFilterLabel(playerFilter)} • ${practiceCardFilterLabel(cardFilter)}`;
+}
+
 function MetricTile({
   label,
   value,
@@ -85,6 +110,8 @@ export function KuhnPractice({
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [targetHands, setTargetHands] = useState("100");
   const [seed, setSeed] = useState("7");
+  const [heroPlayerFilter, setHeroPlayerFilter] = useState<PracticePlayerFilter>("any");
+  const [heroCardFilter, setHeroCardFilter] = useState<PracticeCardFilter>("any");
   const [session, setSession] = useState<PracticeSession | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -105,6 +132,7 @@ export function KuhnPractice({
 
   const selectedLabel = strategyDisplayName(selectedPath);
   const configuredTargetHands = Number(targetHands) || 100;
+  const configuredFilterSummary = practiceFilterSummary(heroPlayerFilter, heroCardFilter);
 
   useEffect(() => {
     selectedPathRef.current = selectedPath;
@@ -263,12 +291,26 @@ export function KuhnPractice({
     const nextSession = createPracticeSession(strategyLookup, {
       seed: Number(seed),
       targetHands: Number(targetHands),
+      filters: {
+        heroPlayer: heroPlayerFilter,
+        heroCard: heroCardFilter,
+      },
     });
 
     setSession(nextSession);
     setError(null);
-    setNotice(`Session started with ${strategyDisplayName(selectedPath)}.`);
-  }, [seed, selectedPath, strategyLookup, targetHands]);
+    setNotice(
+      `Session started with ${strategyDisplayName(selectedPath)}. Filter: ${configuredFilterSummary}.`,
+    );
+  }, [
+    configuredFilterSummary,
+    heroCardFilter,
+    heroPlayerFilter,
+    seed,
+    selectedPath,
+    strategyLookup,
+    targetHands,
+  ]);
 
   const handleHeroAction = useCallback(
     (action: "check" | "bet" | "call" | "fold") => {
@@ -311,8 +353,9 @@ export function KuhnPractice({
           <p className="hero-copy">
             Load a saved strategy, sit in the bottom seat, and play a fixed session
             against a robot that samples actions from the strategy you selected.
-            The hero alternates between Player 0 and Player 1 across hands so the
-            scoreboard is not biased by seat position.
+            The underlying deal stream stays seed-driven, and you can optionally
+            narrow practice to a specific player seat or starting card before
+            unmatched hands are skipped.
           </p>
         </div>
         <div className="hero-metrics">
@@ -368,6 +411,37 @@ export function KuhnPractice({
                 inputMode="numeric"
               />
             </label>
+            <label className="field">
+              <span className="field-label">Hero Player</span>
+              <select
+                className="text-field"
+                value={String(heroPlayerFilter)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setHeroPlayerFilter(value === "0" ? 0 : value === "1" ? 1 : "any");
+                }}
+              >
+                <option value="any">Any player</option>
+                <option value="0">Player 0</option>
+                <option value="1">Player 1</option>
+              </select>
+            </label>
+            <label className="field">
+              <span className="field-label">Starting Card</span>
+              <select
+                className="text-field"
+                value={heroCardFilter}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setHeroCardFilter(value === "J" || value === "Q" || value === "K" ? value : "any");
+                }}
+              >
+                <option value="any">Any card</option>
+                <option value="J">J</option>
+                <option value="Q">Q</option>
+                <option value="K">K</option>
+              </select>
+            </label>
           </div>
 
           <button
@@ -380,7 +454,9 @@ export function KuhnPractice({
           </button>
 
           <p className="panel-note">
-            Loaded strategy: <strong>{selectedLabel}</strong>
+            Loaded strategy: <strong>{selectedLabel}</strong>. Practice filter:{" "}
+            <strong>{session ? practiceFilterSummary(session.filters.heroPlayer, session.filters.heroCard) : configuredFilterSummary}</strong>.
+            The seed still drives the full sequence; non-matching hands are skipped.
           </p>
         </div>
 

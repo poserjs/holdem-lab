@@ -7,8 +7,15 @@ export type KuhnAction = "check" | "bet" | "call" | "fold";
 export type KuhnPlayer = 0 | 1;
 export type PracticeSeat = 1 | 2;
 export type PracticeStatus = "hero-turn" | "settled" | "complete";
+export type PracticePlayerFilter = KuhnPlayer | "any";
+export type PracticeCardFilter = KuhnCard | "any";
 
 export type PracticeActor = "hero" | "robot";
+
+export type PracticeFilters = {
+  heroPlayer: PracticePlayerFilter;
+  heroCard: PracticeCardFilter;
+};
 
 export type PracticeHandResult = {
   handNumber: number;
@@ -39,11 +46,13 @@ export type ActivePracticeHand = {
 export type PracticeSession = {
   targetHands: number;
   handsCompleted: number;
+  sequenceHandsDealt: number;
   heroUtility: number;
   robotUtility: number;
   heroWins: number;
   robotWins: number;
   seed: number;
+  filters: PracticeFilters;
   rngState: number;
   status: PracticeStatus;
   activeHand: ActivePracticeHand;
@@ -102,20 +111,24 @@ export function createPracticeSession(
   options: {
     seed: number;
     targetHands: number;
+    filters?: Partial<PracticeFilters>;
   },
 ): PracticeSession {
   const seed = normalizeSeed(options.seed);
   const targetHands = clampTargetHands(options.targetHands);
+  const filters = normalizePracticeFilters(options.filters);
 
   return dealNextHand(
     {
       targetHands,
       handsCompleted: 0,
+      sequenceHandsDealt: 0,
       heroUtility: 0,
       robotUtility: 0,
       heroWins: 0,
       robotWins: 0,
       seed,
+      filters,
       rngState: seed,
       status: "hero-turn",
       activeHand: emptyHand(1),
@@ -137,36 +150,52 @@ export function dealNextHand(
     };
   }
 
-  const handNumber = session.handsCompleted + 1;
-  const heroPlayer = ((handNumber - 1) % 2) as KuhnPlayer;
-  const dealt = dealOrderedCards(session.rngState);
-  const activeHand: ActivePracticeHand = {
-    handNumber,
-    heroPlayer,
-    cards: dealt.cards,
-    history: [],
-    contributions: [1, 1],
-    nextPlayer: 0,
-    availableHeroActions: [],
-    log: [
-      `Hand ${handNumber} begins.`,
-      `You are Player ${heroPlayer} with ${dealt.cards[heroPlayer]}.`,
-      "Both players ante 1 chip.",
-    ],
-    summary: null,
-    utility: null,
-    warningKeys: [],
-  };
+  let nextRngState = session.rngState;
+  let sequenceHandsDealt = session.sequenceHandsDealt;
 
-  return advanceRobotTurns(
-    {
-      ...session,
-      rngState: dealt.state,
-      status: "hero-turn",
-      activeHand,
-    },
-    strategyLookup,
-  );
+  while (true) {
+    const sequenceHandNumber = sequenceHandsDealt + 1;
+    const heroPlayer = ((sequenceHandNumber - 1) % 2) as KuhnPlayer;
+    const dealt = dealOrderedCards(nextRngState);
+    const heroCard = dealt.cards[heroPlayer];
+
+    nextRngState = dealt.state;
+    sequenceHandsDealt = sequenceHandNumber;
+
+    if (!matchesPracticeFilters(session.filters, heroPlayer, heroCard)) {
+      continue;
+    }
+
+    const handNumber = session.handsCompleted + 1;
+    const activeHand: ActivePracticeHand = {
+      handNumber,
+      heroPlayer,
+      cards: dealt.cards,
+      history: [],
+      contributions: [1, 1],
+      nextPlayer: 0,
+      availableHeroActions: [],
+      log: [
+        `Hand ${handNumber} begins.`,
+        `You are Player ${heroPlayer} with ${heroCard}.`,
+        "Both players ante 1 chip.",
+      ],
+      summary: null,
+      utility: null,
+      warningKeys: [],
+    };
+
+    return advanceRobotTurns(
+      {
+        ...session,
+        sequenceHandsDealt,
+        rngState: nextRngState,
+        status: "hero-turn",
+        activeHand,
+      },
+      strategyLookup,
+    );
+  }
 }
 
 export function applyHeroAction(
@@ -274,6 +303,16 @@ function normalizeSeed(seed: number): number {
   return normalized === 0 ? 7 : normalized;
 }
 
+function normalizePracticeFilters(filters?: Partial<PracticeFilters>): PracticeFilters {
+  return {
+    heroPlayer: filters?.heroPlayer === 0 || filters?.heroPlayer === 1 ? filters.heroPlayer : "any",
+    heroCard:
+      filters?.heroCard === "J" || filters?.heroCard === "Q" || filters?.heroCard === "K"
+        ? filters.heroCard
+        : "any",
+  };
+}
+
 function clampTargetHands(targetHands: number): number {
   if (!Number.isFinite(targetHands)) {
     return 100;
@@ -325,6 +364,22 @@ function dealOrderedCards(state: number): { cards: [KuhnCard, KuhnCard]; state: 
     cards: [playerZeroCard, playerOneCard],
     state: second.state,
   };
+}
+
+function matchesPracticeFilters(
+  filters: PracticeFilters,
+  heroPlayer: KuhnPlayer,
+  heroCard: KuhnCard,
+): boolean {
+  if (filters.heroPlayer !== "any" && filters.heroPlayer !== heroPlayer) {
+    return false;
+  }
+
+  if (filters.heroCard !== "any" && filters.heroCard !== heroCard) {
+    return false;
+  }
+
+  return true;
 }
 
 function advanceRobotTurns(
