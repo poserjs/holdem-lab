@@ -1,28 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Web Strategy Lab
+
+This Next.js app is the browser UI for the Kuhn CFR demo. It can run engine
+tasks through either:
+
+- the server-native Rust executable; or
+- a browser-side WASM worker built from the same Rust crate.
 
 ## Getting Started
 
-First, run the development server:
+Run the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+That command also builds the browser WASM package before starting Next.js.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Open [http://localhost:3000](http://localhost:3000) and use Settings to switch
+between `Server Native` and `Browser WASM`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Production Build
 
-## Learn More
+Build the native Rust binary, the browser WASM package, and the Next.js app:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run build
+```
+
+## Notes
+
+- The generated WASM package lives in `src/lib/wasm/holdem_cfr_kuhn/`.
+- The browser worker lives in `src/workers/engine.worker.ts`.
+- Strategy files are still saved through the server-side workspace APIs so the
+  browser backend can write results into the repo workspace.
 
 - [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
 - [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.

@@ -1382,7 +1382,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
           <p className="hero-copy">
             Load any saved JSON strategy from this workspace, inspect its decision
             tree, tune action probabilities by dragging split bars, save a new variant,
-            optimize it with another CFR pass, and replay it through the existing
+            optimize it with another CFR pass, and replay it through the selected
             {` ${engineBackendLabel(engineBackend)} backend.`}
           </p>
         </div>

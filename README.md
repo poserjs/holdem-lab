@@ -54,9 +54,11 @@ A Next.js strategy editor lives in [`web/`](./web). It can:
 - load a strategy into a tree explorer grouped by player and history;
 - edit action probabilities with sliders;
 - lock or unlock any information set directly in the editor;
-- train a brand-new strategy file with the Rust `train` command;
+- choose between a server-native Rust backend and a browser-side WASM worker;
+- train a brand-new strategy file with the shared engine API;
 - save the edited strategy to the same path or a new JSON file;
-- replay the edited strategy through the existing Rust `replay` command;
+- optimize the loaded strategy with the selected backend and write the result back to disk;
+- replay the edited strategy through the selected backend;
 - show a range-style matrix for the selected decision spot;
 - highlight locked infosets with a separate color treatment.
 
@@ -65,6 +67,14 @@ Run it with:
 ```bash
 cd web
 npm run dev
+```
+
+For a production build that emits both the native Rust binary and the browser
+WASM package before building Next.js:
+
+```bash
+cd web
+npm run build
 ```
 
 ## What gets exported

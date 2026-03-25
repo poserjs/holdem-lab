@@ -11,7 +11,6 @@ import {
 } from "@/lib/execution-backend";
 import {
   DEFAULT_STRATEGY_DIRECTORY,
-  buildStrategyPathSuggestion,
   normalizeStrategyDirectory,
 } from "@/lib/strategy-directory";
 import {
@@ -78,6 +77,7 @@ function StrategySettings({
   onDraftDirectoryChange,
   onDraftExecutionBackendChange,
   onApplyExecutionBackend,
+  onResetExecutionBackend,
   onReset,
 }: {
   activeDirectory: string;
@@ -88,10 +88,9 @@ function StrategySettings({
   onDraftDirectoryChange: (value: string) => void;
   onDraftExecutionBackendChange: (value: EngineBackend) => void;
   onApplyExecutionBackend: () => void;
+  onResetExecutionBackend: () => void;
   onReset: () => void;
 }) {
-  const previewDirectory = normalizeStrategyDirectory(draftDirectory);
-
   return (
     <section className="workbench-shell">
       <div className="felt-orbit felt-orbit-left" />
@@ -111,15 +110,9 @@ function StrategySettings({
             <span className="metric-value">{activeDirectory}</span>
           </div>
           <div className="metric-tile">
-            <span className="metric-label">Engine Backend</span>
+            <span className="metric-label">Active Engine</span>
             <span className="metric-value">
               {engineBackendLabel(activeExecutionBackend)}
-            </span>
-          </div>
-          <div className="metric-tile metric-tile-accent">
-            <span className="metric-label">Save Suggestion</span>
-            <span className="metric-value">
-              {buildStrategyPathSuggestion(previewDirectory)}
             </span>
           </div>
         </div>
@@ -200,28 +193,18 @@ function StrategySettings({
             ))}
           </select>
 
-          <div className="settings-preview-list settings-preview-list-spaced">
-            <div className="metric-tile">
-              <span className="metric-label">Active Backend</span>
-              <span className="metric-value">
-                {engineBackendLabel(activeExecutionBackend)}
-              </span>
-            </div>
-            <div className="metric-tile">
-              <span className="metric-label">Pending Backend</span>
-              <span className="metric-value">
-                {engineBackendLabel(draftExecutionBackend)}
-              </span>
-            </div>
+          <div className="settings-actions">
+            <button
+              className="primary-button settings-primary-button"
+              type="button"
+              onClick={onApplyExecutionBackend}
+            >
+              Apply Backend
+            </button>
+            <button className="ghost-button" type="button" onClick={onResetExecutionBackend}>
+              Reset to Default
+            </button>
           </div>
-
-          <button
-            className="primary-button settings-primary-button"
-            type="button"
-            onClick={onApplyExecutionBackend}
-          >
-            Apply Backend
-          </button>
 
           <p className="panel-note">
             {ENGINE_BACKEND_OPTIONS.find((option) => option.value === draftExecutionBackend)
@@ -327,6 +310,11 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
     setStrategyDirectoryDraft(null);
   }
 
+  function resetExecutionBackend() {
+    persistExecutionBackend(DEFAULT_ENGINE_BACKEND);
+    setExecutionBackendDraft(null);
+  }
+
   return (
     <div className="lab-root">
       <section className="lab-tab-shell">
@@ -419,6 +407,7 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
             onDraftDirectoryChange={setStrategyDirectoryDraft}
             onDraftExecutionBackendChange={setExecutionBackendDraft}
             onApplyExecutionBackend={applyExecutionBackend}
+            onResetExecutionBackend={resetExecutionBackend}
             onReset={resetStrategyDirectory}
           />
         </div>

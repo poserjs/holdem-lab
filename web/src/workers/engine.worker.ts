@@ -1,10 +1,5 @@
 /// <reference lib="webworker" />
 
-import {
-  optimize_engine,
-  replay_engine,
-  train_engine,
-} from "../lib/wasm/holdem_cfr_kuhn/holdem_cfr_kuhn";
 import type {
   EngineCommandRequest,
   EngineCommandResponse,
@@ -15,10 +10,23 @@ import type { ReplayReport, StrategyReport } from "../lib/strategy-types";
 
 declare const self: DedicatedWorkerGlobalScope;
 
-function executeRequest(request: EngineCommandRequest): EngineCommandResponse {
+type WasmEngineModule = typeof import("../lib/wasm/holdem_cfr_kuhn/holdem_cfr_kuhn");
+
+let wasmEngineModulePromise: Promise<WasmEngineModule> | null = null;
+
+function loadWasmEngineModule(): Promise<WasmEngineModule> {
+  wasmEngineModulePromise ??= import("../lib/wasm/holdem_cfr_kuhn/holdem_cfr_kuhn");
+  return wasmEngineModulePromise;
+}
+
+async function executeRequest(
+  request: EngineCommandRequest,
+): Promise<EngineCommandResponse> {
+  const wasmEngine = await loadWasmEngineModule();
+
   switch (request.command) {
     case "train": {
-      const strategy = train_engine({
+      const strategy = wasmEngine.train_engine({
         iterations: request.iterations,
       }) as StrategyReport;
       return {
@@ -28,7 +36,7 @@ function executeRequest(request: EngineCommandRequest): EngineCommandResponse {
       };
     }
     case "optimize": {
-      const strategy = optimize_engine({
+      const strategy = wasmEngine.optimize_engine({
         iterations: request.iterations,
         strategy: request.strategy,
       }) as StrategyReport;
@@ -39,7 +47,7 @@ function executeRequest(request: EngineCommandRequest): EngineCommandResponse {
       };
     }
     case "replay": {
-      const replay = replay_engine({
+      const replay = wasmEngine.replay_engine({
         hands: request.hands,
         seed: request.seed,
         strategy: request.strategy,
@@ -56,7 +64,7 @@ self.addEventListener("message", async (event: MessageEvent<EngineWorkerRequestM
   const { id, request } = event.data;
 
   try {
-    const response = executeRequest(request);
+    const response = await executeRequest(request);
     const payload: EngineWorkerResponseMessage = {
       id,
       ok: true,
