@@ -104,7 +104,7 @@
       "key": "player=0|card=Q|history=root",
       "player": 0,
       "visits": 163200000,
-      "locked": false,
+      "locked": true,
       "actions": [
         {
           "name": "check",

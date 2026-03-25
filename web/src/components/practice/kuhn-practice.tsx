@@ -71,7 +71,15 @@ function MetricTile({
   );
 }
 
-export function KuhnPractice() {
+type KuhnPracticeProps = {
+  selectedStrategyPath: string | null;
+  onSelectedStrategyPathChange: (path: string | null) => void;
+};
+
+export function KuhnPractice({
+  selectedStrategyPath,
+  onSelectedStrategyPathChange,
+}: KuhnPracticeProps) {
   const [files, setFiles] = useState<StrategyFileEntry[]>([]);
   const [strategy, setStrategy] = useState<StrategyReport | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
@@ -84,6 +92,8 @@ export function KuhnPractice() {
   const [showHandLog, setShowHandLog] = useState(false);
   const [showStrategyHints, setShowStrategyHints] = useState(false);
   const [topPanelCapHeight, setTopPanelCapHeight] = useState<number | null>(null);
+  const hasInitializedRef = useRef(false);
+  const selectedPathRef = useRef<string | null>(null);
   const commandGridRef = useRef<HTMLElement | null>(null);
   const setupPanelRef = useRef<HTMLDivElement | null>(null);
   const scorePanelRef = useRef<HTMLDivElement | null>(null);
@@ -96,30 +106,56 @@ export function KuhnPractice() {
   const selectedLabel = strategyDisplayName(selectedPath);
   const configuredTargetHands = Number(targetHands) || 100;
 
-  const loadStrategy = useCallback(async (path: string) => {
-    setLoading(true);
-    setError(null);
-    setNotice(null);
+  useEffect(() => {
+    selectedPathRef.current = selectedPath;
+  }, [selectedPath]);
 
-    try {
-      const data = await getJson<StrategyResponse>(
-        `/api/strategies/content?path=${encodeURIComponent(path)}`,
-      );
-
-      if (data.strategy.game !== "kuhn_poker") {
-        throw new Error("Practice mode currently supports only kuhn_poker strategies.");
-      }
-
-      setStrategy(data.strategy);
-      setSelectedPath(path);
+  const clearLoadedStrategy = useCallback(
+    ({ syncSelection = false }: { syncSelection?: boolean } = {}) => {
+      selectedPathRef.current = null;
+      setStrategy(null);
+      setSelectedPath(null);
       setSession(null);
-      setNotice(`Loaded ${path} for practice.`);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load strategy.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+
+      if (syncSelection) {
+        onSelectedStrategyPathChange(null);
+      }
+    },
+    [onSelectedStrategyPathChange],
+  );
+
+  const loadStrategy = useCallback(
+    async (path: string, { syncSelection = true }: { syncSelection?: boolean } = {}) => {
+      setLoading(true);
+      setError(null);
+      setNotice(null);
+
+      try {
+        const data = await getJson<StrategyResponse>(
+          `/api/strategies/content?path=${encodeURIComponent(path)}`,
+        );
+
+        if (data.strategy.game !== "kuhn_poker") {
+          throw new Error("Practice mode currently supports only kuhn_poker strategies.");
+        }
+
+        selectedPathRef.current = path;
+        setStrategy(data.strategy);
+        setSelectedPath(path);
+        setSession(null);
+        setNotice(`Loaded ${path} for practice.`);
+
+        if (syncSelection) {
+          onSelectedStrategyPathChange(path);
+        }
+      } catch (loadError) {
+        setError(loadError instanceof Error ? loadError.message : "Failed to load strategy.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [onSelectedStrategyPathChange],
+  );
 
   const refreshFiles = useCallback(
     async (preferredPath?: string) => {
@@ -130,18 +166,16 @@ export function KuhnPractice() {
         const data = await getJson<StrategiesResponse>("/api/strategies");
         setFiles(data.files);
 
+        const currentSelection = preferredPath ?? selectedStrategyPath ?? selectedPathRef.current;
         const nextPath =
-          preferredPath ??
-          (selectedPath && data.files.some((file) => file.path === selectedPath)
-            ? selectedPath
-            : data.files[0]?.path ?? null);
+          currentSelection && data.files.some((file) => file.path === currentSelection)
+            ? currentSelection
+            : data.files[0]?.path ?? null;
 
         if (nextPath) {
-          await loadStrategy(nextPath);
+          await loadStrategy(nextPath, { syncSelection: nextPath !== selectedStrategyPath });
         } else {
-          setStrategy(null);
-          setSelectedPath(null);
-          setSession(null);
+          clearLoadedStrategy({ syncSelection: selectedStrategyPath !== null });
         }
       } catch (loadError) {
         setError(loadError instanceof Error ? loadError.message : "Failed to load strategy files.");
@@ -149,12 +183,30 @@ export function KuhnPractice() {
         setLoading(false);
       }
     },
-    [loadStrategy, selectedPath],
+    [clearLoadedStrategy, loadStrategy, selectedStrategyPath],
   );
 
   useEffect(() => {
+    if (hasInitializedRef.current) {
+      return;
+    }
+
+    hasInitializedRef.current = true;
     void refreshFiles();
   }, [refreshFiles]);
+
+  useEffect(() => {
+    if (!hasInitializedRef.current || selectedStrategyPath === selectedPathRef.current) {
+      return;
+    }
+
+    if (!selectedStrategyPath) {
+      clearLoadedStrategy();
+      return;
+    }
+
+    void loadStrategy(selectedStrategyPath, { syncSelection: false });
+  }, [clearLoadedStrategy, loadStrategy, selectedStrategyPath]);
 
   useEffect(() => {
     if (

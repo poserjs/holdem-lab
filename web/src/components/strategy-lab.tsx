@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { KuhnPractice } from "@/components/practice/kuhn-practice";
-import { StrategyWorkbench } from "@/components/strategy-workbench";
+import {
+  StrategyWorkbench,
+  type StrategyWorkbenchHandle,
+} from "@/components/strategy-workbench";
 
 type LabTab = "explore" | "practice";
 
@@ -13,8 +16,27 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
     explore: initialTab === "explore",
     practice: initialTab === "practice",
   });
+  const [selectedStrategyPath, setSelectedStrategyPath] = useState<string | null>(null);
+  const workbenchRef = useRef<StrategyWorkbenchHandle | null>(null);
 
-  function activateTab(tab: LabTab) {
+  async function activateTab(tab: LabTab) {
+    if (tab === activeTab) {
+      return;
+    }
+
+    if (activeTab === "explore" && tab === "practice") {
+      const canLeaveExplore =
+        (await workbenchRef.current?.confirmNavigateAway({
+          actionLabel: "switch to Practice",
+          description:
+            "Practice mode will hide the Explore workbench until you come back.",
+        })) ?? true;
+
+      if (!canLeaveExplore) {
+        return;
+      }
+    }
+
     setMountedTabs((current) =>
       current[tab]
         ? current
@@ -43,7 +65,7 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
             role="tab"
             aria-selected={activeTab === "explore"}
             className={`lab-tab-button ${activeTab === "explore" ? "lab-tab-button-active" : ""}`}
-            onClick={() => activateTab("explore")}
+            onClick={() => void activateTab("explore")}
           >
             <span className="lab-tab-kicker">Workbench</span>
             <span className="lab-tab-label">Explore</span>
@@ -53,7 +75,7 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
             role="tab"
             aria-selected={activeTab === "practice"}
             className={`lab-tab-button ${activeTab === "practice" ? "lab-tab-button-active" : ""}`}
-            onClick={() => activateTab("practice")}
+            onClick={() => void activateTab("practice")}
           >
             <span className="lab-tab-kicker">Simulator</span>
             <span className="lab-tab-label">Practice</span>
@@ -63,13 +85,20 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
 
       {mountedTabs.explore && (
         <div hidden={activeTab !== "explore"} aria-hidden={activeTab !== "explore"}>
-          <StrategyWorkbench />
+          <StrategyWorkbench
+            ref={workbenchRef}
+            selectedStrategyPath={selectedStrategyPath}
+            onSelectedStrategyPathChange={setSelectedStrategyPath}
+          />
         </div>
       )}
 
       {mountedTabs.practice && (
         <div hidden={activeTab !== "practice"} aria-hidden={activeTab !== "practice"}>
-          <KuhnPractice />
+          <KuhnPractice
+            selectedStrategyPath={selectedStrategyPath}
+            onSelectedStrategyPathChange={setSelectedStrategyPath}
+          />
         </div>
       )}
     </div>
