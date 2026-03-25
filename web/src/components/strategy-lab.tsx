@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 import { KuhnPractice } from "@/components/practice/kuhn-practice";
 import { StrategyTrainer } from "@/components/strategy-trainer";
@@ -17,8 +17,9 @@ import {
 type LabTab = "train" | "explore" | "practice" | "settings";
 
 const STRATEGY_DIRECTORY_STORAGE_KEY = "holdem-cfr-kuhn.strategy-directory";
+const STRATEGY_DIRECTORY_STORAGE_EVENT = "holdem-cfr-kuhn:strategy-directory";
 
-function initialStrategyDirectory(): string {
+function readStoredStrategyDirectory(): string {
   if (typeof window === "undefined") {
     return DEFAULT_STRATEGY_DIRECTORY;
   }
@@ -26,6 +27,31 @@ function initialStrategyDirectory(): string {
   return normalizeStrategyDirectory(
     window.localStorage.getItem(STRATEGY_DIRECTORY_STORAGE_KEY) ?? DEFAULT_STRATEGY_DIRECTORY,
   );
+}
+
+function subscribeToStoredStrategyDirectory(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+
+  const handleStorageChange = () => onStoreChange();
+  window.addEventListener("storage", handleStorageChange);
+  window.addEventListener(STRATEGY_DIRECTORY_STORAGE_EVENT, handleStorageChange);
+
+  return () => {
+    window.removeEventListener("storage", handleStorageChange);
+    window.removeEventListener(STRATEGY_DIRECTORY_STORAGE_EVENT, handleStorageChange);
+  };
+}
+
+function persistStrategyDirectory(directory: string) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  const normalizedDirectory = normalizeStrategyDirectory(directory);
+  window.localStorage.setItem(STRATEGY_DIRECTORY_STORAGE_KEY, normalizedDirectory);
+  window.dispatchEvent(new Event(STRATEGY_DIRECTORY_STORAGE_EVENT));
 }
 
 function StrategySettings({
@@ -159,17 +185,14 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
     settings: initialTab === "settings",
   });
   const [selectedStrategyPath, setSelectedStrategyPath] = useState<string | null>(null);
-  const [strategyDirectory, setStrategyDirectory] = useState(initialStrategyDirectory);
-  const [strategyDirectoryDraft, setStrategyDirectoryDraft] = useState(initialStrategyDirectory);
+  const strategyDirectory = useSyncExternalStore(
+    subscribeToStoredStrategyDirectory,
+    readStoredStrategyDirectory,
+    () => DEFAULT_STRATEGY_DIRECTORY,
+  );
+  const [strategyDirectoryDraft, setStrategyDirectoryDraft] = useState<string | null>(null);
   const workbenchRef = useRef<StrategyWorkbenchHandle | null>(null);
-
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    window.localStorage.setItem(STRATEGY_DIRECTORY_STORAGE_KEY, strategyDirectory);
-  }, [strategyDirectory]);
+  const strategyDirectoryInput = strategyDirectoryDraft ?? strategyDirectory;
 
   async function activateTab(tab: LabTab) {
     if (tab === activeTab) {
@@ -215,14 +238,13 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
   }
 
   function applyStrategyDirectory() {
-    const normalizedDirectory = normalizeStrategyDirectory(strategyDirectoryDraft);
-    setStrategyDirectory(normalizedDirectory);
-    setStrategyDirectoryDraft(normalizedDirectory);
+    persistStrategyDirectory(strategyDirectoryInput);
+    setStrategyDirectoryDraft(null);
   }
 
   function resetStrategyDirectory() {
-    setStrategyDirectory(DEFAULT_STRATEGY_DIRECTORY);
-    setStrategyDirectoryDraft(DEFAULT_STRATEGY_DIRECTORY);
+    persistStrategyDirectory(DEFAULT_STRATEGY_DIRECTORY);
+    setStrategyDirectoryDraft(null);
   }
 
   return (
@@ -308,7 +330,7 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
         <div hidden={activeTab !== "settings"} aria-hidden={activeTab !== "settings"}>
           <StrategySettings
             activeDirectory={strategyDirectory}
-            draftDirectory={strategyDirectoryDraft}
+            draftDirectory={strategyDirectoryInput}
             onApply={applyStrategyDirectory}
             onDraftDirectoryChange={setStrategyDirectoryDraft}
             onReset={resetStrategyDirectory}
