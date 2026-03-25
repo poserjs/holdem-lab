@@ -97,11 +97,13 @@ function MetricTile({
 }
 
 type KuhnPracticeProps = {
+  isActive: boolean;
   selectedStrategyPath: string | null;
   onSelectedStrategyPathChange: (path: string | null) => void;
 };
 
 export function KuhnPractice({
+  isActive,
   selectedStrategyPath,
   onSelectedStrategyPathChange,
 }: KuhnPracticeProps) {
@@ -311,6 +313,14 @@ export function KuhnPractice({
     strategyLookup,
     targetHands,
   ]);
+
+  useEffect(() => {
+    if (!isActive || loading || !strategyLookup || session) {
+      return;
+    }
+
+    startSession();
+  }, [isActive, loading, session, startSession, strategyLookup]);
 
   const handleHeroAction = useCallback(
     (action: "check" | "bet" | "call" | "fold") => {

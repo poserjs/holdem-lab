@@ -96,6 +96,7 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
       {mountedTabs.practice && (
         <div hidden={activeTab !== "practice"} aria-hidden={activeTab !== "practice"}>
           <KuhnPractice
+            isActive={activeTab === "practice"}
             selectedStrategyPath={selectedStrategyPath}
             onSelectedStrategyPathChange={setSelectedStrategyPath}
           />
