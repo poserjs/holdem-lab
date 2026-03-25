@@ -60,6 +60,74 @@ button {
   padding: 2rem 0 3rem;
 }
 
+.lab-root {
+  min-height: 100vh;
+  padding-bottom: 2rem;
+}
+
+.lab-tab-shell {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  width: min(1500px, calc(100vw - 2rem));
+  margin: 0 auto;
+  padding-top: 1rem;
+}
+
+.lab-tab-bar {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  padding: 0.55rem;
+  border: 1px solid rgba(255, 250, 240, 0.12);
+  border-radius: 1.35rem;
+  background: rgba(10, 28, 22, 0.64);
+  box-shadow: 0 16px 38px rgba(5, 22, 17, 0.24);
+  backdrop-filter: blur(14px);
+}
+
+.lab-tab-button {
+  min-width: 10rem;
+  border: 1px solid transparent;
+  border-radius: 1rem;
+  padding: 0.75rem 1rem;
+  background: rgba(255, 250, 240, 0.04);
+  color: rgba(255, 250, 240, 0.82);
+  text-align: left;
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.lab-tab-button:hover {
+  transform: translateY(-1px);
+}
+
+.lab-tab-button-active {
+  border-color: rgba(199, 154, 69, 0.34);
+  background: linear-gradient(135deg, rgba(199, 154, 69, 0.18), rgba(45, 124, 105, 0.18));
+  color: #fff8ea;
+}
+
+.lab-tab-kicker,
+.lab-tab-label {
+  display: block;
+}
+
+.lab-tab-kicker {
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+.lab-tab-label {
+  margin-top: 0.2rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
 .felt-orbit {
   position: absolute;
   z-index: 0;
@@ -144,6 +212,50 @@ button {
   margin-bottom: 1rem;
 }
 
+.practice-command-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(18rem, 1.2fr) minmax(16rem, 0.9fr) minmax(18rem, 1fr);
+  grid-template-areas:
+    "practice-files practice-setup practice-recent"
+    "practice-files practice-score practice-recent";
+  align-items: start;
+  margin-bottom: 1rem;
+}
+
+.practice-command-panel-files {
+  grid-area: practice-files;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.practice-command-panel-files .file-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.practice-command-panel-setup {
+  grid-area: practice-setup;
+  align-self: start;
+}
+
+.practice-command-panel-score {
+  grid-area: practice-score;
+  align-self: start;
+}
+
+.practice-command-panel-recent {
+  grid-area: practice-recent;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .command-panel-files {
   grid-area: files;
   display: flex;
@@ -166,6 +278,13 @@ button {
   display: grid;
   gap: 1rem;
   grid-template-columns: 1fr;
+  align-items: start;
+}
+
+.practice-main-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 
@@ -361,6 +480,12 @@ button {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.practice-stats-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .field,
 .slider-card {
   display: grid;
@@ -506,6 +631,61 @@ button {
 .slider-stack {
   display: grid;
   gap: 0.8rem;
+}
+
+.practice-warning-list,
+.practice-result-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.practice-result-list {
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+  grid-auto-rows: max-content;
+  overflow: auto;
+}
+
+.practice-command-panel-recent .empty-panel {
+  min-height: 100%;
+  display: grid;
+  align-content: start;
+}
+
+.practice-warning-item {
+  padding: 0.8rem 0.9rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(194, 101, 45, 0.22);
+  background: rgba(194, 101, 45, 0.08);
+  color: #8e481d;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.practice-result-item {
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  background: rgba(255, 250, 240, 0.64);
+}
+
+.practice-result-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.practice-result-title {
+  font-weight: 700;
+}
+
+.practice-result-copy {
+  margin: 0.55rem 0 0;
+  color: rgba(16, 32, 25, 0.72);
+  font-size: 0.87rem;
+  line-height: 1.55;
 }
 
 .file-list {
@@ -1247,12 +1427,22 @@ button {
 
 @media (max-width: 1100px) {
   .hero-band,
-  .main-grid {
+  .main-grid,
+  .practice-main-grid {
     grid-template-columns: 1fr;
   }
 
-  .command-grid {
+  .command-grid,
+  .practice-command-grid {
     grid-template-columns: 1fr;
+    grid-template-areas:
+      "practice-files"
+      "practice-setup"
+      "practice-score"
+      "practice-recent";
+  }
+
+  .command-grid {
     grid-template-areas:
       "files"
       "save"
@@ -1274,13 +1464,24 @@ button {
 }
 
 @media (max-width: 720px) {
+  .lab-tab-shell,
   .workbench-shell {
     width: min(100vw - 1rem, 1500px);
     padding-top: 1rem;
   }
 
+  .lab-tab-bar {
+    display: grid;
+    width: 100%;
+  }
+
+  .lab-tab-button {
+    min-width: 0;
+  }
+
   .hero-metrics,
   .field-grid,
+  .practice-stats-grid,
   .result-grid {
     grid-template-columns: 1fr;
   }

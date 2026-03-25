@@ -1226,7 +1226,7 @@ export function StrategyWorkbench() {
 
   if (!hasMounted) {
     return (
-      <main className="workbench-shell">
+      <section className="workbench-shell">
         <div className="felt-orbit felt-orbit-left" />
         <div className="felt-orbit felt-orbit-right" />
 
@@ -1342,12 +1342,12 @@ export function StrategyWorkbench() {
             </div>
           </section>
         </section>
-      </main>
+      </section>
     );
   }
 
   return (
-    <main className="workbench-shell">
+    <section className="workbench-shell">
       <div className="felt-orbit felt-orbit-left" />
       <div className="felt-orbit felt-orbit-right" />
 
@@ -1626,6 +1626,6 @@ export function StrategyWorkbench() {
           onChoose={resolveUnsavedChangesPrompt}
         />
       ) : null}
-    </main>
+    </section>
   );
 }
