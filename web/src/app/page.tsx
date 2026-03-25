@@ -11,7 +11,9 @@ export default async function Home({ searchParams }: HomeProps) {
   const requestedTab = resolvedSearchParams?.tab;
   const normalizedRequestedTab = Array.isArray(requestedTab) ? requestedTab[0] : requestedTab;
   const initialTab =
-    normalizedRequestedTab === "practice"
+    normalizedRequestedTab === "train"
+      ? "train"
+      : normalizedRequestedTab === "practice"
       ? "practice"
       : normalizedRequestedTab === "settings"
         ? "settings"

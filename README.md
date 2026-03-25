@@ -54,6 +54,7 @@ A Next.js strategy editor lives in [`web/`](./web). It can:
 - load a strategy into a tree explorer grouped by player and history;
 - edit action probabilities with sliders;
 - lock or unlock any information set directly in the editor;
+- train a brand-new strategy file with the Rust `train` command;
 - save the edited strategy to the same path or a new JSON file;
 - replay the edited strategy through the existing Rust `replay` command;
 - show a range-style matrix for the selected decision spot;

@@ -76,7 +76,7 @@ button {
 
 .lab-tab-bar {
   display: inline-grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.55rem;
   padding: 0.55rem;
   border: 1px solid rgba(255, 250, 240, 0.12);
@@ -156,6 +156,7 @@ button {
 
 .hero-band,
 .command-grid,
+.train-command-grid,
 .main-grid,
 .status-strip,
 .replay-results-panel {
@@ -209,6 +210,15 @@ button {
     "files save"
     "files replay"
     "files optimize";
+  margin-bottom: 1rem;
+}
+
+.train-command-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1.5fr) minmax(21rem, 1fr);
+  grid-template-areas: "files train";
+  align-items: start;
   margin-bottom: 1rem;
 }
 
@@ -270,8 +280,20 @@ button {
   flex-direction: column;
 }
 
+.train-command-panel-files {
+  grid-area: files;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .command-panel-save {
   grid-area: save;
+}
+
+.command-panel-train {
+  grid-area: train;
 }
 
 .command-panel-replay {
@@ -739,6 +761,12 @@ button {
 }
 
 .command-panel-files .file-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.train-command-panel-files .file-list {
   flex: 1;
   min-height: 0;
   max-height: none;
@@ -1490,6 +1518,7 @@ button {
   }
 
   .command-grid,
+  .train-command-grid,
   .practice-command-grid {
     grid-template-columns: 1fr;
     grid-template-areas:
@@ -1507,7 +1536,14 @@ button {
       "optimize";
   }
 
-  .command-panel-files .file-list {
+  .train-command-grid {
+    grid-template-areas:
+      "files"
+      "train";
+  }
+
+  .command-panel-files .file-list,
+  .train-command-panel-files .file-list {
     max-height: 17rem;
   }
 

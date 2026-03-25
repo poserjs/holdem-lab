@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { KuhnPractice } from "@/components/practice/kuhn-practice";
+import { StrategyTrainer } from "@/components/strategy-trainer";
 import {
   DEFAULT_STRATEGY_DIRECTORY,
   buildStrategyPathSuggestion,
@@ -13,7 +14,7 @@ import {
   type StrategyWorkbenchHandle,
 } from "@/components/strategy-workbench";
 
-type LabTab = "explore" | "practice" | "settings";
+type LabTab = "train" | "explore" | "practice" | "settings";
 
 const STRATEGY_DIRECTORY_STORAGE_KEY = "holdem-cfr-kuhn.strategy-directory";
 
@@ -152,6 +153,7 @@ function StrategySettings({
 export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
   const [activeTab, setActiveTab] = useState<LabTab>(initialTab);
   const [mountedTabs, setMountedTabs] = useState<Record<LabTab, boolean>>({
+    train: initialTab === "train",
     explore: initialTab === "explore",
     practice: initialTab === "practice",
     settings: initialTab === "settings",
@@ -177,9 +179,13 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
     if (activeTab === "explore" && tab !== "explore") {
       const canLeaveExplore =
         (await workbenchRef.current?.confirmNavigateAway({
-          actionLabel: `switch to ${tab === "practice" ? "Practice" : "Settings"}`,
+          actionLabel: `switch to ${
+            tab === "train" ? "Train" : tab === "practice" ? "Practice" : "Settings"
+          }`,
           description:
-            tab === "practice"
+            tab === "train"
+              ? "Training will hide the Explore workbench until you come back."
+              : tab === "practice"
               ? "Practice mode will hide the Explore workbench until you come back."
               : "Settings will hide the Explore workbench until you come back.",
         })) ?? true;
@@ -226,6 +232,16 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === "train"}
+            className={`lab-tab-button ${activeTab === "train" ? "lab-tab-button-active" : ""}`}
+            onClick={() => void activateTab("train")}
+          >
+            <span className="lab-tab-kicker">Builder</span>
+            <span className="lab-tab-label">Train</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === "explore"}
             className={`lab-tab-button ${activeTab === "explore" ? "lab-tab-button-active" : ""}`}
             onClick={() => void activateTab("explore")}
@@ -255,6 +271,16 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
           </button>
         </div>
       </section>
+
+      {mountedTabs.train && (
+        <div hidden={activeTab !== "train"} aria-hidden={activeTab !== "train"}>
+          <StrategyTrainer
+            strategyDirectory={strategyDirectory}
+            selectedStrategyPath={selectedStrategyPath}
+            onSelectedStrategyPathChange={setSelectedStrategyPath}
+          />
+        </div>
+      )}
 
       {mountedTabs.explore && (
         <div hidden={activeTab !== "explore"} aria-hidden={activeTab !== "explore"}>

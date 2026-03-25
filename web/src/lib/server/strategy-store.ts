@@ -212,3 +212,31 @@ export async function optimizeStrategy(
 
   return normalizedOutputPath;
 }
+
+export async function trainStrategy(
+  strategyPath: string,
+  iterations: number,
+): Promise<string> {
+  const root = workspaceRoot();
+  const normalizedOutputPath = normalizeStrategyPath(strategyPath);
+  const absoluteOutputPath = resolveWorkspacePath(normalizedOutputPath);
+  const { command, argsPrefix } = await rustExecutable();
+
+  await execFileAsync(
+    command,
+    [
+      ...argsPrefix,
+      "train",
+      "--iterations",
+      String(iterations),
+      "--output",
+      absoluteOutputPath,
+    ],
+    {
+      cwd: root,
+      maxBuffer: 10 * 1024 * 1024,
+    },
+  );
+
+  return normalizedOutputPath;
+}
