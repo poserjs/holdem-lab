@@ -2,7 +2,6 @@
 
 import {
   useCallback,
-  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -24,7 +23,6 @@ import {
   buildDecisionGroups,
   buildDecisionTree,
   describeHistory,
-  describePlayer,
   findInfoSet,
   formatPercent,
   parseInfoSetKey,
@@ -148,35 +146,6 @@ function buildDecisionTableRows(
   });
 }
 
-function filterTreeNodes(
-  nodes: StrategyHistoryTreeNode[],
-  query: string,
-): StrategyHistoryTreeNode[] {
-  if (!query) {
-    return nodes;
-  }
-
-  return nodes.flatMap((node) => {
-    const childMatches = filterTreeNodes(node.children, query);
-    const nodeMatches =
-      node.label.toLowerCase().includes(query) ||
-      node.pathLabel.toLowerCase().includes(query) ||
-      node.infoSetKeys.some((infoSetKey) => infoSetKey.toLowerCase().includes(query)) ||
-      node.cards.some((card) => card.toLowerCase().includes(query));
-
-    if (!nodeMatches && childMatches.length === 0) {
-      return [];
-    }
-
-    return [
-      {
-        ...node,
-        children: childMatches,
-      },
-    ];
-  });
-}
-
 function countTreeNodes(nodes: StrategyHistoryTreeNode[]): number {
   return nodes.reduce((count, node) => count + 1 + countTreeNodes(node.children), 0);
 }
@@ -223,7 +192,6 @@ function DecisionTreeNode({
   node,
   strategy,
   depth,
-  forceExpanded,
   expandedNodeIds,
   selectedGroupId,
   selectedInfoSetKey,
@@ -240,7 +208,6 @@ function DecisionTreeNode({
   node: StrategyHistoryTreeNode;
   strategy: StrategyReport;
   depth: number;
-  forceExpanded: boolean;
   expandedNodeIds: Set<string>;
   selectedGroupId: string | null;
   selectedInfoSetKey: string | null;
@@ -255,11 +222,13 @@ function DecisionTreeNode({
   baselineStrategy: StrategyReport | null;
 }) {
   const active = selectedGroupId === node.id;
-  const isExpanded = forceExpanded || expandedNodeIds.has(node.id);
+  const isExpanded = expandedNodeIds.has(node.id);
   const hasChildren = node.children.length > 0;
   const tableRows = showCards
     ? buildDecisionTableRows(strategy, node.cards, node.infoSetKeys)
     : [];
+  const showTable = showCards && tableRows.length > 0 && (hasChildren ? isExpanded : true);
+  const showBody = showTable || (hasChildren && isExpanded);
 
   return (
     <div className="tree-node" style={{ paddingLeft: `${depth * 0.95}rem` }}>
@@ -288,21 +257,21 @@ function DecisionTreeNode({
         </button>
       </div>
 
-      {isExpanded ? (
+      {showBody ? (
         <div className="tree-node-body">
-      {showCards && tableRows.length > 0 ? (
-              <DecisionTable
-                rows={tableRows}
-                title={node.player === null ? "player ?" : `player ${node.player}`}
-                selectedInfoSetKey={selectedInfoSetKey}
-                onSelectInfoSet={(infoSetKey) => onSelectInfoSet(node, infoSetKey)}
-                onSetActionProbabilities={onSetActionProbabilities}
-                onSplitDrag={onSplitDrag}
-                onToggleLock={onToggleLock}
-                onResetInfoSet={onResetInfoSet}
-                baselineStrategy={baselineStrategy}
-                compact
-              />
+          {showTable ? (
+            <DecisionTable
+              rows={tableRows}
+              title={node.player === null ? "player ?" : `player ${node.player}`}
+              selectedInfoSetKey={selectedInfoSetKey}
+              onSelectInfoSet={(infoSetKey) => onSelectInfoSet(node, infoSetKey)}
+              onSetActionProbabilities={onSetActionProbabilities}
+              onSplitDrag={onSplitDrag}
+              onToggleLock={onToggleLock}
+              onResetInfoSet={onResetInfoSet}
+              baselineStrategy={baselineStrategy}
+              compact
+            />
           ) : null}
 
           {node.children.map((child) => (
@@ -311,7 +280,6 @@ function DecisionTreeNode({
               node={child}
               strategy={strategy}
               depth={depth + 1}
-              forceExpanded={forceExpanded}
               expandedNodeIds={expandedNodeIds}
               selectedGroupId={selectedGroupId}
               selectedInfoSetKey={selectedInfoSetKey}
@@ -379,11 +347,9 @@ function DecisionTable({
               ? findInfoSet(baselineStrategy, infoSet.key)
               : null;
             const canReset =
-              Boolean(infoSet && originalInfoSet) &&
-              !probabilityEquals(
-                infoSet.actions,
-                originalInfoSet?.actions ?? [],
-              );
+              infoSet && originalInfoSet
+                ? !probabilityEquals(infoSet.actions, originalInfoSet.actions)
+                : false;
 
             return (
               <tr
@@ -752,25 +718,17 @@ export function StrategyWorkbench() {
   const [seed, setSeed] = useState("7");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [filterQuery, setFilterQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [isPending, startTransition] = useTransition();
   const selectedPathRef = useRef<string | null>(null);
 
-  const deferredFilterQuery = useDeferredValue(filterQuery);
   const decisionGroups = useMemo(() => buildDecisionGroups(strategy), [strategy]);
   const decisionTree = useMemo(() => buildDecisionTree(strategy), [strategy]);
   const selectedGroup =
     decisionGroups.find((group) => group.id === selectedGroupId) ?? decisionGroups[0] ?? null;
-  const normalizedQuery = deferredFilterQuery.trim().toLowerCase();
-  const filteredTree = useMemo(
-    () => filterTreeNodes(decisionTree, normalizedQuery),
-    [decisionTree, normalizedQuery],
-  );
-  const visibleNodeCount = countTreeNodes(filteredTree);
-  const filterActive = normalizedQuery.length > 0;
+  const visibleNodeCount = countTreeNodes(decisionTree);
 
   useEffect(() => {
     setHasMounted(true);
@@ -1372,26 +1330,14 @@ export function StrategyWorkbench() {
             </div>
           </div>
 
-          <label className="field-label" htmlFor="tree-filter">
-            Filter by history, card, or key
-          </label>
-          <input
-            id="tree-filter"
-            className="text-field"
-            value={filterQuery}
-            onChange={(event) => setFilterQuery(event.target.value)}
-            placeholder="root | check | bet | K"
-          />
-
           <div className="tree-scroll">
-            {strategy && filteredTree.length > 0 ? (
-              filteredTree.map((node) => (
+            {strategy && decisionTree.length > 0 ? (
+              decisionTree.map((node) => (
             <DecisionTreeNode
                   key={node.id}
                   node={node}
                   strategy={strategy}
                   depth={0}
-                  forceExpanded={filterActive}
                   expandedNodeIds={expandedNodeIds}
                   selectedGroupId={selectedGroupId}
                   selectedInfoSetKey={selectedInfoSetKey}
@@ -1409,7 +1355,7 @@ export function StrategyWorkbench() {
             ) : (
               <div className="empty-panel">
                 {strategy
-                  ? "No decision nodes match the current filter."
+                  ? "No decision nodes available."
                   : "Load a strategy file to explore the tree."}
               </div>
             )}
