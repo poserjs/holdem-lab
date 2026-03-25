@@ -61,6 +61,13 @@ type OptimizeResponse = {
   error?: string;
 };
 
+type UnsavedChangesChoice = "save" | "discard" | "cancel";
+
+type UnsavedChangesPrompt = {
+  actionLabel: string;
+  description: string;
+};
+
 async function getJson<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
   const response = await fetch(input, {
     ...init,
@@ -185,6 +192,62 @@ function SwitchToggle({
       <span className="matrix-switch-track" aria-hidden />
       <span className="matrix-switch-thumb" aria-hidden />
     </button>
+  );
+}
+
+function UnsavedChangesDialog({
+  prompt,
+  saveDisabled,
+  busy,
+  onChoose,
+}: {
+  prompt: UnsavedChangesPrompt;
+  saveDisabled: boolean;
+  busy: boolean;
+  onChoose: (choice: UnsavedChangesChoice) => void;
+}) {
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <div
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="unsaved-changes-title"
+        aria-describedby="unsaved-changes-copy"
+      >
+        <p className="eyebrow modal-eyebrow">Unsaved changes</p>
+        <h2 id="unsaved-changes-title">Save before you {prompt.actionLabel}?</h2>
+        <p id="unsaved-changes-copy" className="modal-copy">
+          {prompt.description} Your in-memory edits have not been written to disk yet.
+        </p>
+        <div className="modal-actions">
+          <button
+            className="ghost-button modal-button"
+            type="button"
+            onClick={() => onChoose("cancel")}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+          <button
+            className="ghost-button modal-button modal-button-danger"
+            type="button"
+            onClick={() => onChoose("discard")}
+            disabled={busy}
+          >
+            Discard Changes
+          </button>
+          <button
+            className="primary-button modal-button"
+            type="button"
+            onClick={() => onChoose("save")}
+            disabled={busy || saveDisabled}
+          >
+            Save Changes
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -721,8 +784,14 @@ export function StrategyWorkbench() {
   const [loading, setLoading] = useState(false);
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [unsavedChangesPrompt, setUnsavedChangesPrompt] = useState<UnsavedChangesPrompt | null>(
+    null,
+  );
   const [isPending, startTransition] = useTransition();
   const selectedPathRef = useRef<string | null>(null);
+  const unsavedChangesResolverRef = useRef<((choice: UnsavedChangesChoice) => void) | null>(
+    null,
+  );
 
   const decisionGroups = useMemo(() => buildDecisionGroups(strategy), [strategy]);
   const decisionTree = useMemo(() => buildDecisionTree(strategy), [strategy]);
@@ -737,6 +806,43 @@ export function StrategyWorkbench() {
   useEffect(() => {
     selectedPathRef.current = selectedPath;
   }, [selectedPath]);
+
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [dirty]);
+
+  useEffect(() => {
+    return () => {
+      unsavedChangesResolverRef.current?.("cancel");
+      unsavedChangesResolverRef.current = null;
+    };
+  }, []);
+
+  const resolveUnsavedChangesPrompt = useCallback((choice: UnsavedChangesChoice) => {
+    const resolver = unsavedChangesResolverRef.current;
+    unsavedChangesResolverRef.current = null;
+    setUnsavedChangesPrompt(null);
+    resolver?.(choice);
+  }, []);
+
+  const promptForUnsavedChanges = useCallback(
+    (actionLabel: string, description: string) =>
+      new Promise<UnsavedChangesChoice>((resolve) => {
+        unsavedChangesResolverRef.current = resolve;
+        setUnsavedChangesPrompt({ actionLabel, description });
+      }),
+    [],
+  );
 
   const loadStrategy = useCallback(
     async (path: string) => {
@@ -829,32 +935,91 @@ export function StrategyWorkbench() {
     }
   }, [decisionGroups, selectedGroupId, selectedInfoSetKey]);
 
+  const saveCurrentStrategy = useCallback(
+    async ({
+      preserveOptimizePaths = false,
+      preferredNotice,
+    }: {
+      preserveOptimizePaths?: boolean;
+      preferredNotice?: string;
+    } = {}) => {
+      if (!strategy) {
+        return false;
+      }
+
+      const previousOptimizeInputPath = optimizeInputPath;
+      const previousOptimizeOutputPath = optimizeOutputPath;
+
+      setLoading(true);
+      setError(null);
+      setNotice(null);
+
+      try {
+        const data = await getJson<SaveResponse>("/api/strategies/save", {
+          method: "POST",
+          body: JSON.stringify({
+            path: savePath,
+            strategy,
+          }),
+        });
+
+        await refreshFiles(data.path);
+
+        if (preserveOptimizePaths) {
+          setOptimizeInputPath(previousOptimizeInputPath);
+          setOptimizeOutputPath(previousOptimizeOutputPath);
+        }
+
+        setNotice(preferredNotice ?? `Saved to ${data.path}`);
+        setDirty(false);
+        return true;
+      } catch (saveError) {
+        setError(saveError instanceof Error ? saveError.message : "Failed to save strategy.");
+        return false;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [optimizeInputPath, optimizeOutputPath, refreshFiles, savePath, strategy],
+  );
+
+  const runWithUnsavedChangesGuard = useCallback(
+    async (
+      actionLabel: string,
+      description: string,
+      action: () => Promise<void>,
+    ) => {
+      if (!dirty) {
+        await action();
+        return;
+      }
+
+      const choice = await promptForUnsavedChanges(actionLabel, description);
+      if (choice === "cancel") {
+        return;
+      }
+
+      if (choice === "save") {
+        const saved = await saveCurrentStrategy({
+          preserveOptimizePaths: true,
+          preferredNotice: "Changes saved.",
+        });
+        if (!saved) {
+          return;
+        }
+      }
+
+      await action();
+    },
+    [dirty, promptForUnsavedChanges, saveCurrentStrategy],
+  );
+
   async function handleSave() {
     if (!strategy) {
       return;
     }
 
-    setLoading(true);
-    setError(null);
-    setNotice(null);
-
-    try {
-      const data = await getJson<SaveResponse>("/api/strategies/save", {
-        method: "POST",
-        body: JSON.stringify({
-          path: savePath,
-          strategy,
-        }),
-      });
-
-      await refreshFiles(data.path);
-      setNotice(`Saved to ${data.path}`);
-      setDirty(false);
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Failed to save strategy.");
-    } finally {
-      setLoading(false);
-    }
+    await saveCurrentStrategy();
   }
 
   async function handleReplay() {
@@ -1164,7 +1329,17 @@ export function StrategyWorkbench() {
               <h2>Strategy Files</h2>
               <p>Workspace scan across `artifacts/` and any other subdirectory.</p>
             </div>
-            <button className="ghost-button" type="button" onClick={() => void refreshFiles()}>
+            <button
+              className="ghost-button"
+              type="button"
+              onClick={() =>
+                void runWithUnsavedChangesGuard(
+                  "reload the strategy list",
+                  "Refreshing will rescan the workspace and reload the selected strategy from disk.",
+                  async () => refreshFiles(),
+                )
+              }
+            >
               Refresh
             </button>
           </div>
@@ -1174,7 +1349,13 @@ export function StrategyWorkbench() {
                 key={file.path}
                 className={`file-row ${selectedPath === file.path ? "file-row-active" : ""}`}
                 type="button"
-                onClick={() => void loadStrategy(file.path)}
+                onClick={() =>
+                  void runWithUnsavedChangesGuard(
+                    "load another strategy file",
+                    `Loading ${file.name} will replace the current strategy in the workbench.`,
+                    async () => loadStrategy(file.path),
+                  )
+                }
               >
                 <span>
                   <span className="file-name">{file.name}</span>
@@ -1249,7 +1430,13 @@ export function StrategyWorkbench() {
           <button
             className="primary-button"
             type="button"
-            onClick={() => void handleReplay()}
+            onClick={() =>
+              void runWithUnsavedChangesGuard(
+                "replay the current strategy",
+                "Replay uses the strategy exactly as it exists right now.",
+                handleReplay,
+              )
+            }
             disabled={!strategy || loading}
           >
             Replay Current Strategy
@@ -1295,7 +1482,13 @@ export function StrategyWorkbench() {
           <button
             className="primary-button"
             type="button"
-            onClick={() => void handleOptimize()}
+            onClick={() =>
+              void runWithUnsavedChangesGuard(
+                "optimize the current strategy",
+                "Optimization will continue from the current mix and then reload the result.",
+                handleOptimize,
+              )
+            }
             disabled={!strategy || !optimizeInputPath || !optimizeOutputPath || loading}
           >
             Optimize Current Strategy
@@ -1386,6 +1579,15 @@ export function StrategyWorkbench() {
           ) : null}
         </section>
       </section>
+
+      {unsavedChangesPrompt ? (
+        <UnsavedChangesDialog
+          prompt={unsavedChangesPrompt}
+          saveDisabled={!strategy || !savePath}
+          busy={loading}
+          onChoose={resolveUnsavedChangesPrompt}
+        />
+      ) : null}
     </main>
   );
 }
