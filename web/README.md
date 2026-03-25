@@ -1,56 +1,129 @@
 # Web Strategy Lab
 
-This Next.js app is the browser UI for the Kuhn CFR demo. It can run engine
-tasks through either:
+This app is the browser UI for the shared `holdem_cfr_kuhn` Rust engine. It is
+not just a viewer: it can train, edit, save, replay, optimize, and practice
+against Kuhn poker strategies from inside the workspace.
 
-- the server-native Rust executable; or
-- a browser-side WASM worker built from the same Rust crate.
+## Requirements
 
-## Getting Started
+- Node.js and npm;
+- `wasm-pack` for the browser engine package;
+- Rust toolchain if you want the optional `Server Native` backend.
 
-Run the development server:
+Install dependencies:
+
+```bash
+npm install
+```
+
+## Run Locally
+
+Start the development server:
 
 ```bash
 npm run dev
 ```
 
-That command also builds the browser WASM package before starting Next.js.
+That command builds the browser WASM package first, then starts Next.js.
 
-Open [http://localhost:3000](http://localhost:3000). The lab defaults to
-`Browser WASM`, and you can switch to `Server Native` later if you set up the
-native engine on the server.
+Open [http://localhost:3000](http://localhost:3000).
 
-## Production Build
+## App Structure
 
-Build the browser WASM package and the Next.js app:
+The home page exposes four tabs:
+
+- `Train`: run CFR from scratch and write a new JSON strategy file.
+- `Explore`: load a strategy, inspect the decision tree, edit probabilities,
+  lock infosets, save variants, replay, and optimize.
+- `Practice`: play filtered hands against the currently loaded strategy.
+- `Settings`: persist the default strategy directory and execution backend in
+  browser storage.
+
+The selected strategy path is shared across tabs, so a file trained in `Train`
+can be opened immediately in `Explore` or `Practice`.
+
+## Execution Backends
+
+The app supports two engine modes:
+
+- `Browser WASM`: default. Runs the Rust engine inside a Web Worker in the
+  current browser tab.
+- `Server Native`: optional. Runs engine commands through Next.js server code,
+  using either `target/release/holdem-cfr-kuhn` when available or a
+  `cargo run --release --` fallback.
+
+Behavior differences:
+
+- `Train`, `Optimize`, and `Replay` all go through the selected backend.
+- Browser-WASM `train` and `optimize` still save JSON through the server-side
+  workspace API after the computation finishes.
+- `Replay` returns results only and does not write a file.
+
+## Strategy Files And Paths
+
+All file operations stay inside the repository workspace root.
+
+Accepted path styles:
+
+- `/` for the workspace root;
+- `strategies` for a relative subdirectory;
+- `/strategies/kuhn` for a workspace-root-relative directory;
+- `strategies/kuhn_strategy.json` or `/strategies/kuhn_strategy.json` for files.
+
+Important rules:
+
+- absolute-looking paths are interpreted relative to the repo root, not your
+  machine filesystem root;
+- writes outside the workspace are rejected;
+- strategy scans ignore `.git`, `.next`, `node_modules`, and `target`;
+- only valid strategy JSON exports appear in the file picker.
+
+## Explore Tab Highlights
+
+- grouped decision-tree explorer by action history;
+- range-style decision tables for the active branch;
+- per-infoset sliders for probability editing;
+- per-infoset lock/unlock controls;
+- reset-to-file controls for locally edited infosets;
+- unsaved-change guard when switching away or loading another file;
+- replay panel with saved, exact, and sampled utilities.
+
+## Practice Mode Highlights
+
+- loads only `kuhn_poker` strategies;
+- deals repeatable sessions from a seed;
+- filters by hero player (`Player 0`, `Player 1`, or `Any`) and hero card;
+- optional hand log and strategy hints;
+- recent results and running utility tracking.
+
+## Scripts
 
 ```bash
+npm run dev
 npm run build
-```
-
-If you also want the faster server-side Rust executable, build the full stack
-explicitly:
-
-```bash
 npm run build:with-native
+npm run build:engine:wasm
+npm run build:engine:native
+npm run lint
+npm test
 ```
 
-## Notes
+Notes:
 
-- The generated WASM package lives in `src/lib/wasm/holdem_cfr_kuhn/`.
-- The browser worker lives in `src/workers/engine.worker.ts`.
-- Strategy files are still saved through the server-side workspace APIs so the
-  browser backend can write results into the repo workspace.
-- `Server Native` is optional and requires manual native engine setup on the
-  deployment target.
+- `build` emits the browser WASM package and the Next.js production build;
+- `build:with-native` also builds the release Rust binary first;
+- `test` uses Node's built-in test runner.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Key Files
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/app/page.tsx`: tab routing via `?tab=`.
+- `src/components/strategy-lab.tsx`: top-level tab shell and persisted settings.
+- `src/components/strategy-trainer.tsx`: training UI.
+- `src/components/strategy-workbench.tsx`: editing, replay, optimize, and save UI.
+- `src/components/practice/`: practice mode table and controller.
+- `src/lib/engine-client.ts`: backend selection layer.
+- `src/lib/browser-engine-client.ts`: Web Worker transport for WASM execution.
+- `src/workers/engine.worker.ts`: browser worker entrypoint.
+- `src/lib/server/strategy-store.ts`: workspace IO and native engine execution.
+- `src/app/api/engine/route.ts`: server endpoint for native engine commands.
+- `src/app/api/strategies/`: list, load, and save workspace strategy files.

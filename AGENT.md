@@ -1,61 +1,88 @@
 # AGENT.md
 
-## Project Summary
+## Repository Summary
 
-This repository is a small Rust demo for Kuhn poker using vanilla Counterfactual Regret Minimization (CFR).
+This repo has two connected surfaces:
 
-Core responsibilities:
+- a Rust crate and CLI for Kuhn poker CFR;
+- a Next.js strategy lab in `web/` that uses the same Rust engine through WASM
+  or a server-native bridge.
 
-- train an approximate equilibrium strategy for Kuhn poker;
-- export the average strategy as JSON artifacts, including per-infoset `locked`
-  state;
-- replay saved strategy JSON files with a fixed RNG seed and report exact plus sampled outcomes.
+The shared engine supports three commands end to end:
 
-Important modules:
+- `train`: create a fresh strategy from scratch;
+- `optimize`: continue CFR from a saved strategy;
+- `replay`: evaluate a saved strategy exactly and by sampled hands.
 
-- `src/game.rs`: generic extensive-form game interface;
-- `src/cfr.rs`: reusable CFR trainer and JSON export types;
-- `src/games/kuhn.rs`: Kuhn poker rules and tests;
-- `src/replay.rs`: strategy loading, validation, exact evaluation, and sampled replay;
-- `src/main.rs`: CLI entrypoint with `train` and `replay` subcommands.
+## What Matters Most
 
-## Working Style
+- The strategy JSON schema is shared across Rust, WASM, and Next.js.
+- `locked` infosets are first-class and must survive load, edit, save, and
+  optimize flows.
+- Backward compatibility matters: older JSON without `locked` should still load
+  as `locked: false`.
+- The web app treats all strategy paths as workspace-relative, even when they
+  start with `/`.
+- Practice mode only supports strategies whose `game` is `kuhn_poker`.
 
-Treat this as a normal Rust project:
+## Main Code Map
 
-- prefer small, explicit types and straightforward control flow over clever abstractions;
-- preserve the current style of human-readable comments and educational code;
-- keep public JSON structures backward-compatible unless a format change is explicitly intended;
-- preserve the `locked` infoset flag when loading, saving, or optimizing
-  strategies;
-- validate CLI and replay inputs with explicit errors instead of silent fallback behavior;
-- keep changes local and composable rather than rewriting unrelated parts of the demo.
+Rust:
 
-## Typical Workflow
+- `src/cfr.rs`: trainer, export types, import validation, locked-infoset behavior.
+- `src/engine.rs`: shared request layer for train/optimize/replay.
+- `src/replay.rs`: exact evaluation and sampled replay.
+- `src/wasm.rs`: WASM bindings for the browser worker.
+- `src/main.rs`: CLI commands and file output.
 
-When making changes:
+Web:
 
-1. Read the relevant module boundaries first.
-2. Make the smallest coherent change that solves the task.
-3. Update docs or CLI help when behavior changes.
-4. Add or adjust tests when behavior is new or risky.
+- `web/src/components/strategy-lab.tsx`: tab shell, shared selected strategy, persisted settings.
+- `web/src/components/strategy-trainer.tsx`: train tab.
+- `web/src/components/strategy-workbench.tsx`: load/edit/save/replay/optimize tab.
+- `web/src/components/practice/`: practice mode.
+- `web/src/lib/engine-types.ts`: TS command and response contract.
+- `web/src/lib/strategy-types.ts`: TS strategy schema normalization.
+- `web/src/lib/server/strategy-store.ts`: workspace file IO and native engine execution.
+- `web/src/workers/engine.worker.ts`: browser WASM execution.
 
-Useful commands:
+## Architecture Notes
+
+- `Browser WASM` is the default web backend. It runs engine work in a Web Worker
+  and then persists strategy files through `/api/strategies/save`.
+- `Server Native` runs through `/api/engine`, which calls the Rust executable if
+  `target/release/holdem-cfr-kuhn` exists, otherwise falls back to
+  `cargo run --release --`.
+- The web app has four tabs: `Train`, `Explore`, `Practice`, `Settings`.
+- `Settings` persists the strategy directory and execution backend in browser
+  storage.
+- `Explore` keeps unsaved in-memory edits and prompts before navigation that
+  would discard them.
+
+## Change Guardrails
+
+- If you change engine request or response shapes, keep Rust and TypeScript in
+  sync across `src/engine.rs`, `src/wasm.rs`, `web/src/lib/engine-types.ts`,
+  `web/src/workers/engine.worker.ts`, and `web/src/lib/server/engine.ts`.
+- If you change strategy JSON fields, update both Rust and TypeScript schema
+  handling, plus any docs and tests that depend on the format.
+- Do not break workspace path containment in the web server helpers.
+- Preserve the small, readable style of the Rust code. The repo favors explicit
+  types and straightforward control flow over clever abstractions.
+
+## Typical Commands
 
 ```bash
-cargo run --release -- train --iterations 100000 --output artifacts/kuhn_strategy.json
-cargo run --release -- replay --input artifacts/kuhn_strategy.json --hands 100000 --seed 7
+cargo run --release -- train --iterations 100000 --output strategies/kuhn_strategy.json
+cargo run --release -- optimize --input strategies/kuhn_strategy.json --iterations 100000
+cargo run --release -- replay --input strategies/kuhn_strategy.json --hands 100000 --seed 7
 cargo fmt
 cargo build
 cargo test
 cargo clippy --all-targets --all-features -- -D warnings
 ```
 
-Rust toolchain requirements:
-
-- keep `rustfmt` and `clippy` installed via the repository toolchain configuration.
-
-If work touches the Next.js app in `web/`, also treat it as a normal package workflow:
+If work touches `web/`:
 
 ```bash
 cd web
@@ -67,18 +94,18 @@ npm pack --dry-run
 
 ## Finish Criteria
 
-Do not consider work complete until all of the following have been run successfully:
+Rust changes are not complete until these pass:
 
 - `cargo fmt`
 - `cargo build`
 - `cargo test`
 - `cargo clippy --all-targets --all-features -- -D warnings`
 
-If work touches the Next.js app in `web/`, also run:
+If work touches `web/`, also run:
 
 - `cd web && npm run build`
 - `cd web && npm run lint`
 - `cd web && npm test`
 - `cd web && npm pack --dry-run`
 
-If any of those cannot be run, call that out explicitly in the final handoff.
+If any check is skipped or fails, call it out explicitly in the handoff.

@@ -1,107 +1,143 @@
-# Kuhn Poker CFR Demo
+# Kuhn Poker CFR Strategy Lab
 
-This project is a very small Rust demo that trains an approximate Nash strategy for Kuhn poker with vanilla Counterfactual Regret Minimization (CFR).
+This repository contains a shared Rust engine plus a Next.js strategy lab for
+Kuhn poker. The same core engine powers:
 
-The code is intentionally organized so the CFR engine is generic and the Kuhn rules live in a separate module. That makes it easier to extend later with:
+- a Rust CLI for training, optimizing, and replaying strategies;
+- a browser-side WASM worker used by the web app;
+- an optional server-native execution path for the web app.
 
-- more cards;
-- more players;
-- extra actions such as multiple raises;
-- multiple betting rounds;
-- additional chance events such as board cards.
+The code stays intentionally small and explicit. The CFR implementation is
+generic, while Kuhn poker rules live in a separate game module so the project
+can grow later without rewriting the trainer.
 
-## Run
+## Current Capabilities
+
+- train a fresh Kuhn poker strategy with vanilla CFR;
+- continue training from a saved JSON strategy with `optimize`;
+- replay a saved strategy with exact and sampled utility reports;
+- edit action probabilities in the web workbench and save variants;
+- lock individual infosets so optimization keeps those action mixes fixed;
+- inspect the decision tree by history and card;
+- view range-style decision tables for the selected spot;
+- practice against a loaded strategy in the browser with optional hints;
+- switch web execution between browser WASM and server-native Rust.
+
+## Requirements
+
+Rust work:
+
+- Rust toolchain with `cargo`, `rustfmt`, and `clippy`.
+
+Web work:
+
+- Node.js and npm;
+- `wasm-pack` for `web` build scripts.
+
+## CLI Usage
+
+Train a new strategy:
 
 ```bash
-cargo run --release -- train --iterations 100000 --output artifacts/kuhn_strategy.json
+cargo run --release -- train \
+  --iterations 100000 \
+  --output strategies/kuhn_strategy.json
 ```
 
-## Replay A Saved Strategy
+Continue CFR from a saved strategy:
 
-Once you have a JSON export, you can replay it over sampled hands with a fixed seed:
+```bash
+cargo run --release -- optimize \
+  --input strategies/kuhn_strategy.json \
+  --iterations 100000 \
+  --output strategies/kuhn_strategy_optimized.json
+```
+
+Replay a saved strategy with sampled hands:
 
 ```bash
 cargo run --release -- replay \
-  --input artifacts/kuhn_strategy.json \
+  --input strategies/kuhn_strategy.json \
   --hands 100000 \
   --seed 7
 ```
 
-For machine-readable output, emit the replay summary as JSON:
+Emit replay output as JSON:
 
 ```bash
 cargo run --release -- replay \
-  --input artifacts/kuhn_strategy.json \
+  --input strategies/kuhn_strategy.json \
   --hands 100000 \
   --seed 7 \
   --format json
 ```
 
-Replay normalizes the per-action weights stored in each information set, so you
-can edit the exported probabilities by hand to explore how the strategy value
-changes. Weights must still be finite and non-negative.
+Notes:
 
-Each information set now also carries a `locked` boolean. When `locked` is
-`true`, the `optimize` command keeps that infoset's action mix fixed while CFR
-continues updating the rest of the tree. Older JSON files that do not include
-`locked` still load correctly and default to `false`.
+- `optimize` defaults to overwriting the input file if `--output` is omitted;
+- replay normalizes stored action weights, so hand-edited probabilities still
+  work as long as they stay finite and non-negative;
+- infosets include a `locked` flag, and locked infosets keep their current mix
+  during optimization.
 
 ## Web Strategy Lab
 
-A Next.js strategy editor lives in [`web/`](./web). It can:
+The web app lives in [`web/`](./web) and exposes four main tabs:
 
-- scan the workspace for saved strategy JSON files;
-- load a strategy into a tree explorer grouped by player and history;
-- edit action probabilities with sliders;
-- lock or unlock any information set directly in the editor;
-- choose between a browser-side WASM worker by default and an optional server-native Rust backend;
-- train a brand-new strategy file with the shared engine API;
-- save the edited strategy to the same path or a new JSON file;
-- optimize the loaded strategy with the selected backend and write the result back to disk;
-- replay the edited strategy through the selected backend;
-- show a range-style matrix for the selected decision spot;
-- highlight locked infosets with a separate color treatment.
+- `Train`: create a new strategy file from scratch;
+- `Explore`: load, edit, save, replay, and optimize strategy files;
+- `Practice`: play repeated hands against a loaded strategy;
+- `Settings`: choose the default strategy directory and execution backend.
 
-Run it with:
+Run it locally:
 
 ```bash
 cd web
+npm install
 npm run dev
 ```
 
-For the default production build that emits the browser WASM package before
-building Next.js:
+Open [http://localhost:3000](http://localhost:3000).
+
+The app defaults to `Browser WASM`, which runs the Rust engine inside a Web
+Worker and then saves resulting strategy JSON through the Next.js workspace API.
+You can switch to `Server Native` in Settings if the deployment has access to
+the Rust executable or can fall back to `cargo run --release --`.
+
+Production builds:
 
 ```bash
 cd web
 npm run build
 ```
 
-If you also want the optional server-native executable available in that
-deployment, build it explicitly:
-
 ```bash
 cd web
 npm run build:with-native
 ```
 
-## What gets exported
+`build` emits the browser WASM package and the Next.js app. `build:with-native`
+also builds the release Rust executable first.
 
-The JSON report includes:
+## Strategy JSON
 
-- the game name;
-- player labels;
-- iteration count;
-- expected utilities under the learned average strategy;
-- one entry per information set with:
-  - its key;
-  - which player acts there;
-  - how often CFR visited it;
-  - whether optimization should keep it locked;
-  - average action probabilities;
-  - cumulative regrets.
+Saved strategies contain:
 
-Example infoset entry:
+- `game`, currently `kuhn_poker`;
+- `players`;
+- total `iterations`;
+- `expected_utilities`;
+- one `info_sets` entry per decision point.
+
+Each infoset entry includes:
+
+- `key`;
+- `player`;
+- `visits`;
+- `locked`;
+- `actions`, each with `name`, `average_probability`, and `cumulative_regret`.
+
+Example:
 
 ```json
 {
@@ -124,16 +160,47 @@ Example infoset entry:
 }
 ```
 
-The replay output includes:
+Older JSON that does not include `locked` still loads correctly and defaults to
+`false`.
 
-- the saved expected utilities from the input file;
-- the exact expected utilities recomputed from the loaded weights;
-- the realized total and per-hand utilities from the sampled replay;
-- the RNG seed and hand count used to generate the sample.
+Replay reports contain:
 
-## Project layout
+- saved expected utilities from the source file;
+- exact expected utilities recomputed from the loaded strategy;
+- sampled total and average utilities;
+- the replay seed and hand count.
 
-- `src/game.rs`: reusable extensive-form game interface.
-- `src/cfr.rs`: generic vanilla CFR trainer.
+## Project Layout
+
+- `src/game.rs`: generic extensive-form game interface.
+- `src/cfr.rs`: reusable vanilla CFR trainer and strategy import/export.
 - `src/games/kuhn.rs`: Kuhn poker rules and tests.
-- `src/main.rs`: command-line entry point and JSON writer.
+- `src/engine.rs`: shared train/optimize/replay request layer.
+- `src/replay.rs`: strategy validation, exact evaluation, and sampled replay.
+- `src/wasm.rs`: WASM bindings used by the browser worker.
+- `src/main.rs`: CLI entrypoint.
+- `web/src/components/strategy-trainer.tsx`: train tab UI.
+- `web/src/components/strategy-workbench.tsx`: explore tab UI.
+- `web/src/components/practice/`: practice mode UI.
+- `web/src/lib/server/strategy-store.ts`: workspace file IO plus native engine execution.
+- `web/src/workers/engine.worker.ts`: browser WASM execution worker.
+
+## Development Checks
+
+Rust:
+
+```bash
+cargo fmt
+cargo build
+cargo test
+cargo clippy --all-targets --all-features -- -D warnings
+```
+
+Web:
+
+```bash
+cd web
+npm run build
+npm run lint
+npm test
+```
