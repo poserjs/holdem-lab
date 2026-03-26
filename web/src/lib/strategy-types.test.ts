@@ -36,6 +36,39 @@ test("parseStrategyReport normalizes valid reports", () => {
   assert.equal(report.info_sets[0].actions[0].name, "check");
 });
 
+test("parseStrategyReport accepts kuhn_3p reports", () => {
+  const report = parseStrategyReport({
+    game: "kuhn_3p",
+    players: ["player_0", "player_1", "player_2"],
+    iterations: 24,
+    expected_utilities: [0.1, -0.05, -0.05],
+    info_sets: [
+      {
+        key: "player=2|card=A|history=p0:c/p1:b",
+        player: 2,
+        visits: 10,
+        locked: false,
+        actions: [
+          {
+            name: "call",
+            average_probability: 0.7,
+            cumulative_regret: 0,
+          },
+          {
+            name: "fold",
+            average_probability: 0.3,
+            cumulative_regret: 0,
+          },
+        ],
+      },
+    ],
+  });
+
+  assert.equal(report.game, "kuhn_3p");
+  assert.equal(report.players.length, 3);
+  assert.equal(report.info_sets[0].actions[0].name, "call");
+});
+
 test("parseStrategyReport rejects malformed nested fields", () => {
   assert.throws(
     () =>

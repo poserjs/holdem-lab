@@ -3,6 +3,8 @@
 
 export function initialize_panic_hook(): void;
 
+export function inspect_kuhn_3p_state_engine(request: any): any;
+
 export function inspect_kuhn_state_engine(request: any): any;
 
 export function optimize_engine(request: any): any;

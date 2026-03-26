@@ -17,8 +17,9 @@ It actively:
 - optimizes saved strategies;
 - runs practice sessions against a loaded strategy.
 
-The current supported game is `kuhn_2p`, but the app is now wired around an
-active-game selection and per-game adapters so more games can be added.
+The current supported games are `kuhn_2p` and `kuhn_3p`, and the app is wired
+around an active-game selection and per-game adapters so more games can be
+added.
 
 ## Important Invariants
 
@@ -30,6 +31,7 @@ active-game selection and per-game adapters so more games can be added.
   `format_version` and `game`.
 - The canonical two-player Kuhn game ID is `kuhn_2p`. Legacy files that still
   use `kuhn_poker` should normalize to `kuhn_2p`.
+- The canonical three-player Kuhn game ID is `kuhn_3p`.
 - Strategy files must stay inside the workspace root. Root-style paths like
   `/strategies/foo.json` are workspace-relative, not OS-root absolute.
 - Older strategy JSON may omit `locked`; TypeScript normalization should keep
@@ -39,7 +41,8 @@ active-game selection and per-game adapters so more games can be added.
 - Strategy file lists in the lab are filtered by the active game.
 - Shared workbench code must not rely on Kuhn-specific infoset parsing; that
   behavior belongs in a per-game adapter.
-- Practice mode only accepts `kuhn_2p` strategies today.
+- Practice mode is game-specific and currently supports both `kuhn_2p` and
+  `kuhn_3p`.
 
 ## File Map
 
@@ -64,9 +67,8 @@ active-game selection and per-game adapters so more games can be added.
   engine route in sync.
 - If you touch strategy parsing, preserve normalization for legacy
   `kuhn_poker` files and older JSON missing `locked`.
-- If you extend practice beyond `kuhn_2p`, keep it as an explicitly
-  game-specific surface instead of pushing those rules into shared workbench
-  utilities.
+- Keep practice as an explicitly game-specific surface instead of pushing those
+  rules into shared workbench utilities.
 
 ## Exit Criteria
 

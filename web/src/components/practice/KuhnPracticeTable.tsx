@@ -224,7 +224,7 @@ function buildSeatPositions(
 
   const centerX = 50;
   const centerY = 50;
-  const radiusX = 0;
+  const radiusX = total > 2 ? 34 : 0;
   const radiusY = 37;
   const heroIndex = anchoredHeroSeat !== null ? orderedSeats.indexOf(anchoredHeroSeat) : -1;
   const anchorIndex = heroIndex >= 0 ? heroIndex : 0;

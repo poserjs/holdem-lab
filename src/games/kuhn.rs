@@ -96,7 +96,7 @@ impl KuhnAction {
     }
 
     /// Compact one-character code used inside information-set keys.
-    fn history_code(self) -> &'static str {
+    pub(crate) fn history_code(self) -> &'static str {
         match self {
             KuhnAction::Check => "c",
             KuhnAction::Bet => "b",

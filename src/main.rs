@@ -35,9 +35,9 @@ struct TrainArgs {
     #[arg(long, default_value_t = 100_000)]
     iterations: usize,
 
-    /// Output JSON file path.
-    #[arg(long, default_value = "kuhn_2p_strategy.json")]
-    output: PathBuf,
+    /// Output JSON file path. Defaults to a game-specific strategy name.
+    #[arg(long)]
+    output: Option<PathBuf>,
 }
 
 /// Continue CFR from a saved strategy file and export the refreshed result.
@@ -103,26 +103,28 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 fn run_training(args: TrainArgs) -> Result<(), Box<dyn Error>> {
+    let output_path = args
+        .output
+        .unwrap_or_else(|| PathBuf::from(args.game.default_strategy_file_name()));
     let report = train(TrainRequest {
         game: args.game,
         iterations: args.iterations,
     })?;
     let json = serde_json::to_string_pretty(&report)?;
 
-    if let Some(parent) = args
-        .output
+    if let Some(parent) = output_path
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
     {
         fs::create_dir_all(parent)?;
     }
 
-    fs::write(&args.output, json)?;
+    fs::write(&output_path, json)?;
 
     println!("Game: {}", report.game);
     println!("Iterations: {}", report.iterations);
     println!("Expected utilities: {:?}", report.expected_utilities);
-    println!("Strategy report written to: {}", args.output.display());
+    println!("Strategy report written to: {}", output_path.display());
 
     Ok(())
 }

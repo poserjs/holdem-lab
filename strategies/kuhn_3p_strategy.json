@@ -1,0 +1,881 @@
+{
+  "format_version": 1,
+  "game": "kuhn_3p",
+  "players": [
+    "player_0",
+    "player_1",
+    "player_2"
+  ],
+  "iterations": 100000,
+  "expected_utilities": [
+    -0.028815531097657082,
+    -0.020719447851152123,
+    0.04953497894880919
+  ],
+  "info_sets": [
+    {
+      "key": "player=0|card=A|history=p0:c/p1:b/p2:f",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.9999995822319377,
+          "cumulative_regret": 0.032407407407407406
+        },
+        {
+          "name": "fold",
+          "average_probability": 4.177680621984531e-7,
+          "cumulative_regret": -9562.628154036529
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=A|history=p0:c/p1:b/p2:k",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.9999995822319377,
+          "cumulative_regret": 0.04954841767332993
+        },
+        {
+          "name": "fold",
+          "average_probability": 4.177680621984531e-7,
+          "cumulative_regret": -1.2762234258266816
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=A|history=p0:c/p1:c/p2:b",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.9999995822319377,
+          "cumulative_regret": 0.050925925925925916
+        },
+        {
+          "name": "fold",
+          "average_probability": 4.177680621984531e-7,
+          "cumulative_regret": -15976.776477146528
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=A|history=root",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 0.9973636195918255,
+          "cumulative_regret": 0.60782962606589
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.002636380408174464,
+          "cumulative_regret": -1077.8080570459379
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=J|history=p0:c/p1:b/p2:f",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 4.1688122532627763e-7,
+          "cumulative_regret": -5201.910580124455
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999995831187746,
+          "cumulative_regret": 0.005208333333333333
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=J|history=p0:c/p1:b/p2:k",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 4.1688122532627763e-7,
+          "cumulative_regret": -417.0513924166612
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999995831187746,
+          "cumulative_regret": 0.005208333333333333
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=J|history=p0:c/p1:c/p2:b",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 4.1688122532627763e-7,
+          "cumulative_regret": -7947.397010242905
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999995831187746,
+          "cumulative_regret": 0.005208333333333333
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=J|history=root",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 0.9994853242382671,
+          "cumulative_regret": 1.6864385593852695
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.0005146757617329582,
+          "cumulative_regret": -2277.6489510971905
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=K|history=p0:c/p1:b/p2:f",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.5058799784607627,
+          "cumulative_regret": 9.201618647156982
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.49412002153923723,
+          "cumulative_regret": 2.949621344690709
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=K|history=p0:c/p1:b/p2:k",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 4.166774660599966e-7,
+          "cumulative_regret": -1203.1794925102115
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999995833225339,
+          "cumulative_regret": 0.008101851851851851
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=K|history=p0:c/p1:c/p2:b",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.0009757185884514544,
+          "cumulative_regret": -480.5182552733432
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9990242814115485,
+          "cumulative_regret": 0.9658500970752656
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=K|history=root",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 0.9999740821215468,
+          "cumulative_regret": 0.06164853419620835
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.000025917878453104657,
+          "cumulative_regret": -7408.836930889017
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=Q|history=p0:c/p1:b/p2:f",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 6.695737700467037e-6,
+          "cumulative_regret": -1676.4799498456043
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999933042622996,
+          "cumulative_regret": 0.049395706155411404
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=Q|history=p0:c/p1:b/p2:k",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 4.1697498850742255e-7,
+          "cumulative_regret": -788.0002153742716
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999995830250115,
+          "cumulative_regret": 0.005859375
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=Q|history=p0:c/p1:c/p2:b",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.000979890080636459,
+          "cumulative_regret": -141.71831054270055
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9990201099193635,
+          "cumulative_regret": 0.961294603255684
+        }
+      ]
+    },
+    {
+      "key": "player=0|card=Q|history=root",
+      "player": 0,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 0.9992605747302897,
+          "cumulative_regret": 1.8984928092981512
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.0007394252697103211,
+          "cumulative_regret": -2276.8694340958727
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=A|history=p0:b",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.9999966666666668,
+          "cumulative_regret": 0.0639306426492889
+        },
+        {
+          "name": "fold",
+          "average_probability": 3.333333333312615e-6,
+          "cumulative_regret": -43.361520420161895
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=A|history=p0:c",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 0.42520728625817517,
+          "cumulative_regret": -9.903557845132722
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.574792713741825,
+          "cumulative_regret": 6.2630695109880605
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=A|history=p0:c/p1:c/p2:b/p0:f",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.9999990200857791,
+          "cumulative_regret": 0.08333333333333333
+        },
+        {
+          "name": "fold",
+          "average_probability": 9.799142209777916e-7,
+          "cumulative_regret": -16774.622616272343
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=A|history=p0:c/p1:c/p2:b/p0:k",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.9999972835573315,
+          "cumulative_regret": 0.023522541493522828
+        },
+        {
+          "name": "fold",
+          "average_probability": 2.7164426684591335e-6,
+          "cumulative_regret": -20.787531931711836
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=J|history=p0:b",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 8.333333333281536e-7,
+          "cumulative_regret": -28.004138970936673
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999991666666668,
+          "cumulative_regret": 0.010416666666666666
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=J|history=p0:c",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 0.8119168562446047,
+          "cumulative_regret": 32.43896385073311
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.18808314375539514,
+          "cumulative_regret": -37.96734272386587
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=J|history=p0:c/p1:c/p2:b/p0:f",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 5.131888363469011e-7,
+          "cumulative_regret": -8343.469900159967
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999994868111636,
+          "cumulative_regret": 0.005208333333333333
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=J|history=p0:c/p1:c/p2:b/p0:k",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 5.131888363469011e-7,
+          "cumulative_regret": -32.432300562513426
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999994868111636,
+          "cumulative_regret": 0.005208333333333333
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=K|history=p0:b",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.00009780297523592566,
+          "cumulative_regret": -8.385541802238041
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.999902197024764,
+          "cumulative_regret": 0.15079140557096266
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=K|history=p0:c",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 0.9999839404899042,
+          "cumulative_regret": 0.03054301253481034
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.00001605951009575272,
+          "cumulative_regret": -10376.707099793468
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=K|history=p0:c/p1:c/p2:b/p0:f",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.7138548383237415,
+          "cumulative_regret": 23.0717910621039
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.28614516167625853,
+          "cumulative_regret": -14.472742106429976
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=K|history=p0:c/p1:c/p2:b/p0:k",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 6.970356892547301e-6,
+          "cumulative_regret": -2088.8024951421708
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999930296431074,
+          "cumulative_regret": 0.0019508423979472385
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=Q|history=p0:b",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 7.291666666621345e-6,
+          "cumulative_regret": -16.30014413730436
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999927083333333,
+          "cumulative_regret": 0.04166666666666668
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=Q|history=p0:c",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 0.9007487002472637,
+          "cumulative_regret": 24.442735875016776
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.09925129975273632,
+          "cumulative_regret": -49.937816085836964
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=Q|history=p0:c/p1:c/p2:b/p0:f",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.03015663727461005,
+          "cumulative_regret": -39.915513343009664
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.96984336272539,
+          "cumulative_regret": 7.28456343614777
+        }
+      ]
+    },
+    {
+      "key": "player=1|card=Q|history=p0:c/p1:c/p2:b/p0:k",
+      "player": 1,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 4.6257814921219394e-7,
+          "cumulative_regret": -2080.1520619098474
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999995374218508,
+          "cumulative_regret": 0.0026041666666666665
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=A|history=p0:b/p1:f",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.9999958333333333,
+          "cumulative_regret": 0.08333333333333333
+        },
+        {
+          "name": "fold",
+          "average_probability": 4.166666666640768e-6,
+          "cumulative_regret": -44.080270784134974
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=A|history=p0:b/p1:k",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.9999991666666668,
+          "cumulative_regret": 0.10416666666666666
+        },
+        {
+          "name": "fold",
+          "average_probability": 8.333333333281536e-7,
+          "cumulative_regret": -0.7753548534685291
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=A|history=p0:c/p1:b",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.9999983333333333,
+          "cumulative_regret": 0.06770833333333333
+        },
+        {
+          "name": "fold",
+          "average_probability": 1.6666666666563072e-6,
+          "cumulative_regret": -9621.565174954381
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=A|history=p0:c/p1:c",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 8.33333333328154e-6,
+          "cumulative_regret": -6186.463444493187
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.9999916666666667,
+          "cumulative_regret": 0.007985906397281226
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=J|history=p0:b/p1:f",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 4.166666666640768e-6,
+          "cumulative_regret": -24.91277450828492
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999958333333333,
+          "cumulative_regret": 0.00520833333333333
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=J|history=p0:b/p1:k",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 8.333333333281536e-7,
+          "cumulative_regret": -3.594963702381726
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999991666666668,
+          "cumulative_regret": 0.009928385416666666
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=J|history=p0:c/p1:b",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 8.333333333281536e-7,
+          "cumulative_regret": -5615.783786557657
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999991666666668,
+          "cumulative_regret": 0.010904947916666666
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=J|history=p0:c/p1:c",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 0.5019224490246208,
+          "cumulative_regret": 29.101856672314515
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.4980775509753792,
+          "cumulative_regret": 5.58238709693804
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=K|history=p0:b/p1:f",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.6367083023073415,
+          "cumulative_regret": -1.6171848336168149
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.36329169769265857,
+          "cumulative_regret": 0.5543355398908023
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=K|history=p0:b/p1:k",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.00010687576106962451,
+          "cumulative_regret": -5.004565531121751
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9998931242389304,
+          "cumulative_regret": 0.04177466273242557
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=K|history=p0:c/p1:b",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 0.00013786235205364268,
+          "cumulative_regret": -1232.0850348416188
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9998621376479464,
+          "cumulative_regret": 0.360554292013965
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=K|history=p0:c/p1:c",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 0.9999824996236459,
+          "cumulative_regret": 0.016643464281692884
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.000017500376354018664,
+          "cumulative_regret": -10545.465427773102
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=Q|history=p0:b/p1:f",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 5.416666666632999e-6,
+          "cumulative_regret": -14.163677748467935
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999945833333334,
+          "cumulative_regret": 0.020833333333333332
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=Q|history=p0:b/p1:k",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 8.333333333281536e-7,
+          "cumulative_regret": -2.5179251997896004
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999991666666668,
+          "cumulative_regret": 0.001953125
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=Q|history=p0:c/p1:b",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "call",
+          "average_probability": 8.333333333281536e-7,
+          "cumulative_regret": -2435.2632306716323
+        },
+        {
+          "name": "fold",
+          "average_probability": 0.9999991666666668,
+          "cumulative_regret": 0.008463541666666666
+        }
+      ]
+    },
+    {
+      "key": "player=2|card=Q|history=p0:c/p1:c",
+      "player": 2,
+      "visits": 600000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 0.9944815988073683,
+          "cumulative_regret": 2.912320365657826
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.005518401192631644,
+          "cumulative_regret": -330.692825204799
+        }
+      ]
+    }
+  ]
+}

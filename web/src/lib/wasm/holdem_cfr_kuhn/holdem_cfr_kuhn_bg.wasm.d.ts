@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const initialize_panic_hook: () => void;
+export const inspect_kuhn_3p_state_engine: (a: any) => [number, number, number];
 export const inspect_kuhn_state_engine: (a: any) => [number, number, number];
 export const optimize_engine: (a: any) => [number, number, number];
 export const replay_engine: (a: any) => [number, number, number];

@@ -3,8 +3,8 @@
 use wasm_bindgen::prelude::*;
 
 use crate::engine::{
-    InspectKuhnStateRequest, OptimizeRequest, ReplayRequest, TrainRequest, inspect_kuhn_state,
-    optimize, replay, train,
+    InspectKuhn3pStateRequest, InspectKuhnStateRequest, OptimizeRequest, ReplayRequest,
+    TrainRequest, inspect_kuhn_3p_state, inspect_kuhn_state, optimize, replay, train,
 };
 
 #[wasm_bindgen(start)]
@@ -42,5 +42,14 @@ pub fn inspect_kuhn_state_engine(request: JsValue) -> Result<JsValue, JsValue> {
         .map_err(|error| JsValue::from_str(&error.to_string()))?;
     let response =
         inspect_kuhn_state(request).map_err(|error| JsValue::from_str(&error.to_string()))?;
+    serde_wasm_bindgen::to_value(&response).map_err(|error| JsValue::from_str(&error.to_string()))
+}
+
+#[wasm_bindgen]
+pub fn inspect_kuhn_3p_state_engine(request: JsValue) -> Result<JsValue, JsValue> {
+    let request: InspectKuhn3pStateRequest = serde_wasm_bindgen::from_value(request)
+        .map_err(|error| JsValue::from_str(&error.to_string()))?;
+    let response =
+        inspect_kuhn_3p_state(request).map_err(|error| JsValue::from_str(&error.to_string()))?;
     serde_wasm_bindgen::to_value(&response).map_err(|error| JsValue::from_str(&error.to_string()))
 }

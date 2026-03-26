@@ -183,6 +183,10 @@ impl TryFrom<StrategyReport> for PolicyProfile {
 }
 
 impl PolicyProfile {
+    pub(crate) fn game_id(&self) -> GameId {
+        self.game
+    }
+
     fn normalized_strategy(
         &self,
         key: &str,

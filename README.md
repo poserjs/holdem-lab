@@ -13,14 +13,14 @@ can grow later without rewriting the trainer.
 
 ## Current Capabilities
 
-- train a fresh Kuhn poker strategy with vanilla CFR;
+- train fresh 2-player or 3-player Kuhn poker strategies with vanilla CFR;
 - continue training from a saved JSON strategy with `optimize`;
 - replay a saved strategy with exact and sampled utility reports;
 - edit action probabilities in the web workbench and save variants;
 - lock individual infosets so optimization keeps those action mixes fixed;
 - inspect the decision tree by history and card;
 - view range-style decision tables for the selected spot;
-- practice against a loaded strategy in the browser with optional hints;
+- practice against loaded `kuhn_2p` or `kuhn_3p` strategies in the browser with optional hints;
 - switch web execution between browser WASM and server-native Rust.
 
 ## Requirements
@@ -44,6 +44,8 @@ cargo run --release -- train \
   --iterations 100000 \
   --output strategies/kuhn_2p_strategy.json
 ```
+
+Use `--game kuhn_3p` to train the 3-player variant. If `--output` is omitted, the CLI now picks a game-specific default file name.
 
 Continue CFR from a saved strategy:
 
@@ -125,7 +127,7 @@ also builds the release Rust executable first.
 Saved strategies contain:
 
 - `format_version`;
-- `game`, currently `kuhn_2p`;
+- `game`, currently `kuhn_2p` or `kuhn_3p`;
 - `players`;
 - total `iterations`;
 - `expected_utilities`;
@@ -186,6 +188,7 @@ Replay reports contain:
 - `src/game.rs`: generic extensive-form game interface.
 - `src/cfr.rs`: reusable vanilla CFR trainer and strategy import/export.
 - `src/games/kuhn.rs`: Kuhn poker rules and tests.
+- `src/games/kuhn_3p.rs`: three-player Kuhn poker rules and tests.
 - `src/engine.rs`: shared train/optimize/replay request layer.
 - `src/replay.rs`: strategy validation, exact evaluation, and sampled replay.
 - `src/wasm.rs`: WASM bindings used by the browser worker.
