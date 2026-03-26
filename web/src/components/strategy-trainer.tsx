@@ -8,6 +8,7 @@ import { buildStrategyPathSuggestion } from "@/lib/strategy-directory";
 import { engineBackendLabel, type EngineBackend } from "@/lib/engine-types";
 import { listStrategies } from "@/lib/strategy-storage";
 import type { StrategyFileEntry } from "@/lib/strategy-types";
+import { useLatestRequest } from "@/lib/use-latest-request";
 
 type StrategyTrainerProps = {
   engineBackend: EngineBackend;
@@ -56,6 +57,7 @@ export function StrategyTrainer({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const { beginRequest, isLatestRequest } = useLatestRequest();
   const hasInitializedRef = useRef(false);
   const strategyDirectoryRef = useRef(strategyDirectory);
   const selectedPathRef = useRef<string | null>(selectedStrategyPath);
@@ -80,11 +82,16 @@ export function StrategyTrainer({
 
   const refreshFiles = useCallback(
     async (preferredPath?: string) => {
+      const requestId = beginRequest();
       setLoading(true);
       setError(null);
 
       try {
         const nextFiles = await listStrategies(strategyDirectory);
+        if (!isLatestRequest(requestId)) {
+          return;
+        }
+
         setFiles(nextFiles);
 
         const currentSelection = preferredPath ?? selectedStrategyPath ?? selectedPathRef.current;
@@ -100,14 +107,25 @@ export function StrategyTrainer({
           onSelectedStrategyPathChange(nextSelection);
         }
       } catch (loadError) {
+        if (!isLatestRequest(requestId)) {
+          return;
+        }
         setError(
           loadError instanceof Error ? loadError.message : "Failed to load strategy files.",
         );
       } finally {
-        setLoading(false);
+        if (isLatestRequest(requestId)) {
+          setLoading(false);
+        }
       }
     },
-    [onSelectedStrategyPathChange, selectedStrategyPath, strategyDirectory],
+    [
+      beginRequest,
+      isLatestRequest,
+      onSelectedStrategyPathChange,
+      selectedStrategyPath,
+      strategyDirectory,
+    ],
   );
 
   useEffect(() => {

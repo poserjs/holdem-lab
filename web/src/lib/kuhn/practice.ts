@@ -1,10 +1,10 @@
 "use client";
 
+import { inspectKuhnState } from "@/lib/kuhn/engine-rules";
+import type { KuhnAction, KuhnCard, KuhnPlayer } from "@/lib/kuhn/types";
 import type { StrategyInfoSetReport, StrategyReport } from "@/lib/strategy-types";
 
-export type KuhnCard = "J" | "Q" | "K";
-export type KuhnAction = "check" | "bet" | "call" | "fold";
-export type KuhnPlayer = 0 | 1;
+export type { KuhnAction, KuhnCard, KuhnPlayer } from "@/lib/kuhn/types";
 export type PracticeSeat = 1 | 2;
 export type PracticeStatus = "hero-turn" | "settled" | "complete";
 export type PracticePlayerFilter = KuhnPlayer | "any";
@@ -413,10 +413,12 @@ function advanceRobotTurns(
 }
 
 function updateHeroActions(session: PracticeSession): PracticeSession {
+  const snapshot = inspectKuhnState({
+    cards: session.activeHand.cards,
+    history: session.activeHand.history,
+  });
   const availableHeroActions =
-    session.activeHand.nextPlayer === session.activeHand.heroPlayer
-      ? legalActions(session.activeHand.history)
-      : [];
+    snapshot.next_player === session.activeHand.heroPlayer ? snapshot.legal_actions : [];
 
   return {
     ...session,
@@ -434,6 +436,10 @@ function applyAction(
   warningKey?: string | null,
 ): PracticeSession {
   const nextHistory = [...session.activeHand.history, action];
+  const snapshot = inspectKuhnState({
+    cards: session.activeHand.cards,
+    history: nextHistory,
+  });
   const nextContributions: [number, number] = [...session.activeHand.contributions] as [
     number,
     number,
@@ -443,8 +449,8 @@ function applyAction(
     nextContributions[player] += 1;
   }
 
-  const utility = terminalUtility(session.activeHand.cards, nextHistory);
-  const nextPlayer = utility ? null : actingPlayer(nextHistory);
+  const utility = snapshot.utility;
+  const nextPlayer = snapshot.next_player;
   const actor = player === session.activeHand.heroPlayer ? "You" : "Robot";
   const nextLog = [...session.activeHand.log, `${actor} ${action}.`];
 
@@ -574,10 +580,10 @@ function lookupStrategyMix(
   history: KuhnAction[],
   player: KuhnPlayer,
 ): StrategyMix {
-  const historyToken = historyKey(history);
+  const snapshot = inspectKuhnState({ cards, history });
   const card = cards[player];
-  const key = `player=${player}|card=${card}|history=${historyToken}`;
-  const legal = legalActions(history);
+  const key = `player=${player}|card=${card}|history=${snapshot.history_key}`;
+  const legal = snapshot.legal_actions;
   const infoSet = strategyLookup.infoSets.get(key);
   const weightedActions = legal.map((action) => ({
     action,
@@ -595,117 +601,6 @@ function lookupStrategyMix(
     weightedActions,
     totalProbability,
   };
-}
-
-export function legalActions(history: KuhnAction[]): KuhnAction[] {
-  if (history.length === 0) {
-    return ["check", "bet"];
-  }
-
-  if (history.length === 1) {
-    if (history[0] === "check") {
-      return ["check", "bet"];
-    }
-
-    if (history[0] === "bet") {
-      return ["call", "fold"];
-    }
-  }
-
-  if (history.length === 2 && history[0] === "check" && history[1] === "bet") {
-    return ["call", "fold"];
-  }
-
-  return [];
-}
-
-function actingPlayer(history: KuhnAction[]): KuhnPlayer {
-  if (history.length === 0) {
-    return 0;
-  }
-
-  if (history.length === 1) {
-    return 1;
-  }
-
-  return 0;
-}
-
-function historyKey(history: KuhnAction[]): string {
-  if (history.length === 0) {
-    return "root";
-  }
-
-  return history
-    .map((action) => {
-      if (action === "check") {
-        return "c";
-      }
-
-      if (action === "bet") {
-        return "b";
-      }
-
-      if (action === "call") {
-        return "k";
-      }
-
-      return "f";
-    })
-    .join("");
-}
-
-function terminalUtility(
-  cards: [KuhnCard, KuhnCard],
-  history: KuhnAction[],
-): [number, number] | null {
-  if (history.length === 2 && history[0] === "check" && history[1] === "check") {
-    return showdown(cards, 1);
-  }
-
-  if (history.length === 2 && history[0] === "bet" && history[1] === "fold") {
-    return [1, -1];
-  }
-
-  if (history.length === 2 && history[0] === "bet" && history[1] === "call") {
-    return showdown(cards, 2);
-  }
-
-  if (
-    history.length === 3 &&
-    history[0] === "check" &&
-    history[1] === "bet" &&
-    history[2] === "fold"
-  ) {
-    return [-1, 1];
-  }
-
-  if (
-    history.length === 3 &&
-    history[0] === "check" &&
-    history[1] === "bet" &&
-    history[2] === "call"
-  ) {
-    return showdown(cards, 2);
-  }
-
-  return null;
-}
-
-function showdown(cards: [KuhnCard, KuhnCard], reward: number): [number, number] {
-  return cardRank(cards[0]) > cardRank(cards[1]) ? [reward, -reward] : [-reward, reward];
-}
-
-function cardRank(card: KuhnCard): number {
-  if (card === "J") {
-    return 0;
-  }
-
-  if (card === "Q") {
-    return 1;
-  }
-
-  return 2;
 }
 
 function formatChipCount(value: number): string {

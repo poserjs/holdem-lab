@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { KuhnPracticeTable } from "@/components/practice/KuhnPracticeTable";
 import { StrategyFilesPanel } from "@/components/strategy-files-panel";
+import { fetchJson } from "@/lib/http";
 import {
   applyHeroAction,
   averageUtility,
@@ -18,34 +19,11 @@ import {
   type PracticeSession,
 } from "@/lib/kuhn/practice";
 import type { StrategyFileEntry, StrategyReport } from "@/lib/strategy-types";
+import { useLatestRequest } from "@/lib/use-latest-request";
 
-type StrategiesResponse = {
-  files: StrategyFileEntry[];
-  error?: string;
-};
+type StrategiesResponse = { files: StrategyFileEntry[] };
 
-type StrategyResponse = {
-  strategy: StrategyReport;
-  error?: string;
-};
-
-async function getJson<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
-  const response = await fetch(input, {
-    ...init,
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
-
-  const body = (await response.json()) as T & { error?: string };
-  if (!response.ok) {
-    throw new Error(body.error ?? "Request failed.");
-  }
-
-  return body;
-}
+type StrategyResponse = { strategy: StrategyReport };
 
 function strategyDisplayName(path: string | null): string {
   if (!path) {
@@ -120,6 +98,7 @@ export function KuhnPractice({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const { beginRequest, isLatestRequest } = useLatestRequest();
   const [showHandLog, setShowHandLog] = useState(false);
   const [showStrategyHints, setShowStrategyHints] = useState(false);
   const [topPanelCapHeight, setTopPanelCapHeight] = useState<number | null>(null);
@@ -159,14 +138,18 @@ export function KuhnPractice({
 
   const loadStrategy = useCallback(
     async (path: string, { syncSelection = true }: { syncSelection?: boolean } = {}) => {
+      const requestId = beginRequest();
       setLoading(true);
       setError(null);
       setNotice(null);
 
       try {
-        const data = await getJson<StrategyResponse>(
+        const data = await fetchJson<StrategyResponse>(
           `/api/strategies/content?path=${encodeURIComponent(path)}`,
         );
+        if (!isLatestRequest(requestId)) {
+          return;
+        }
 
         if (data.strategy.game !== "kuhn_poker") {
           throw new Error("Practice mode currently supports only kuhn_poker strategies.");
@@ -182,23 +165,32 @@ export function KuhnPractice({
           onSelectedStrategyPathChange(path);
         }
       } catch (loadError) {
+        if (!isLatestRequest(requestId)) {
+          return;
+        }
         setError(loadError instanceof Error ? loadError.message : "Failed to load strategy.");
       } finally {
-        setLoading(false);
+        if (isLatestRequest(requestId)) {
+          setLoading(false);
+        }
       }
     },
-    [onSelectedStrategyPathChange],
+    [beginRequest, isLatestRequest, onSelectedStrategyPathChange],
   );
 
   const refreshFiles = useCallback(
     async (preferredPath?: string) => {
+      const requestId = beginRequest();
       setLoading(true);
       setError(null);
 
       try {
-        const data = await getJson<StrategiesResponse>(
+        const data = await fetchJson<StrategiesResponse>(
           `/api/strategies?directory=${encodeURIComponent(strategyDirectory)}`,
         );
+        if (!isLatestRequest(requestId)) {
+          return;
+        }
         setFiles(data.files);
 
         const currentSelection = preferredPath ?? selectedStrategyPath ?? selectedPathRef.current;
@@ -213,12 +205,24 @@ export function KuhnPractice({
           clearLoadedStrategy({ syncSelection: selectedStrategyPath !== null });
         }
       } catch (loadError) {
+        if (!isLatestRequest(requestId)) {
+          return;
+        }
         setError(loadError instanceof Error ? loadError.message : "Failed to load strategy files.");
       } finally {
-        setLoading(false);
+        if (isLatestRequest(requestId)) {
+          setLoading(false);
+        }
       }
     },
-    [clearLoadedStrategy, loadStrategy, selectedStrategyPath, strategyDirectory],
+    [
+      beginRequest,
+      clearLoadedStrategy,
+      isLatestRequest,
+      loadStrategy,
+      selectedStrategyPath,
+      strategyDirectory,
+    ],
   );
 
   useEffect(() => {

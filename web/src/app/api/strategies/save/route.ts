@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { saveStrategy } from "@/lib/server/strategy-store";
-import { isStrategyReport, normalizeStrategyReport } from "@/lib/strategy-types";
+import { parseStrategyReport } from "@/lib/strategy-types";
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,14 +15,7 @@ export async function POST(request: NextRequest) {
       throw new Error("A target path is required.");
     }
 
-    if (!isStrategyReport(candidate.strategy)) {
-      throw new Error("The provided strategy payload is invalid.");
-    }
-
-    const path = await saveStrategy(
-      candidate.path,
-      normalizeStrategyReport(candidate.strategy),
-    );
+    const path = await saveStrategy(candidate.path, parseStrategyReport(candidate.strategy));
     return NextResponse.json({ path });
   } catch (error) {
     const message =

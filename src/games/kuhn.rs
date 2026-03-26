@@ -38,6 +38,15 @@ impl Card {
     /// The whole deck used by the root chance node.
     const ALL: [Card; 3] = [Card::Jack, Card::Queen, Card::King];
 
+    pub(crate) fn from_short_name(value: &str) -> Option<Self> {
+        match value {
+            "J" => Some(Card::Jack),
+            "Q" => Some(Card::Queen),
+            "K" => Some(Card::King),
+            _ => None,
+        }
+    }
+
     fn short_name(self) -> &'static str {
         match self {
             Card::Jack => "J",
@@ -65,8 +74,18 @@ pub enum KuhnAction {
 }
 
 impl KuhnAction {
+    pub(crate) fn from_label(value: &str) -> Option<Self> {
+        match value {
+            "check" => Some(KuhnAction::Check),
+            "bet" => Some(KuhnAction::Bet),
+            "call" => Some(KuhnAction::Call),
+            "fold" => Some(KuhnAction::Fold),
+            _ => None,
+        }
+    }
+
     /// Stable action label used in JSON exports.
-    fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             KuhnAction::Check => "check",
             KuhnAction::Bet => "bet",
@@ -126,7 +145,7 @@ impl KuhnPoker {
     ///
     /// Because Kuhn poker has only one betting round, the legal-action table is
     /// tiny and can be expressed directly as a match on history.
-    fn legal_actions(&self, history: &[KuhnAction]) -> &'static [KuhnAction] {
+    pub(crate) fn legal_actions(&self, history: &[KuhnAction]) -> &'static [KuhnAction] {
         match history {
             [] => &[KuhnAction::Check, KuhnAction::Bet],
             [KuhnAction::Check] => &[KuhnAction::Check, KuhnAction::Bet],
@@ -137,7 +156,7 @@ impl KuhnPoker {
     }
 
     /// Determine whose turn it is for a non-terminal history.
-    fn next_player(&self, history: &[KuhnAction]) -> usize {
+    pub(crate) fn next_player(&self, history: &[KuhnAction]) -> usize {
         match history {
             [] => 0,
             [KuhnAction::Check] => 1,
@@ -153,7 +172,7 @@ impl KuhnPoker {
     /// - `root`: no action yet;
     /// - `c`: player 0 checked;
     /// - `cb`: player 0 checked and player 1 bet.
-    fn history_key(&self, history: &[KuhnAction]) -> String {
+    pub(crate) fn history_key(&self, history: &[KuhnAction]) -> String {
         if history.is_empty() {
             "root".to_string()
         } else {
@@ -164,7 +183,11 @@ impl KuhnPoker {
     /// Terminal payoff table for Kuhn poker.
     ///
     /// Utilities are net chip gains relative to the antes already posted.
-    fn terminal_utilities(&self, cards: [Card; 2], history: &[KuhnAction]) -> Option<Vec<f64>> {
+    pub(crate) fn terminal_utilities(
+        &self,
+        cards: [Card; 2],
+        history: &[KuhnAction],
+    ) -> Option<Vec<f64>> {
         match history {
             // Both players checked. Nobody added money beyond the antes, so the
             // showdown winner earns 1 net chip.

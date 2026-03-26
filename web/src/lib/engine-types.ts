@@ -1,6 +1,5 @@
 import {
-  isStrategyReport,
-  normalizeStrategyReport,
+  parseStrategyReport,
   type ReplayReport,
   type StrategyReport,
 } from "@/lib/strategy-types";
@@ -126,11 +125,7 @@ function parsePath(value: unknown): string {
 }
 
 function parseStrategy(value: unknown): StrategyReport {
-  if (!isStrategyReport(value)) {
-    throw new Error("The provided strategy payload is invalid.");
-  }
-
-  return normalizeStrategyReport(value);
+  return parseStrategyReport(value);
 }
 
 export function parseEngineCommandRequest(body: unknown): EngineCommandRequest {

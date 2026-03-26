@@ -56,18 +56,136 @@ export type StrategyDecisionGroup = {
   infoSetKeys: string[];
 };
 
-export function isStrategyReport(value: unknown): value is StrategyReport {
-  if (!value || typeof value !== "object") {
-    return false;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object";
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function parseString(value: unknown, label: string): string {
+  if (typeof value !== "string") {
+    throw new Error(`${label} must be a string.`);
   }
 
-  const candidate = value as Partial<StrategyReport>;
-  return (
-    typeof candidate.game === "string" &&
-    Array.isArray(candidate.players) &&
-    Array.isArray(candidate.expected_utilities) &&
-    Array.isArray(candidate.info_sets)
-  );
+  return value;
+}
+
+function parseInteger(
+  value: unknown,
+  label: string,
+  { min = Number.MIN_SAFE_INTEGER }: { min?: number } = {},
+): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min) {
+    throw new Error(`${label} must be an integer greater than or equal to ${min}.`);
+  }
+
+  return value;
+}
+
+function parseNumber(value: unknown, label: string): number {
+  if (!isFiniteNumber(value)) {
+    throw new Error(`${label} must be a finite number.`);
+  }
+
+  return value;
+}
+
+function parseStringArray(value: unknown, label: string): string[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`${label} must be an array.`);
+  }
+
+  return value.map((entry, index) => parseString(entry, `${label}[${index}]`));
+}
+
+function parseNumberArray(value: unknown, label: string): number[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`${label} must be an array.`);
+  }
+
+  return value.map((entry, index) => parseNumber(entry, `${label}[${index}]`));
+}
+
+function parseStrategyActionReport(
+  value: unknown,
+  label: string,
+): StrategyActionReport {
+  if (!isRecord(value)) {
+    throw new Error(`${label} must be an object.`);
+  }
+
+  return {
+    name: parseString(value.name, `${label}.name`),
+    average_probability: parseNumber(
+      value.average_probability,
+      `${label}.average_probability`,
+    ),
+    cumulative_regret: parseNumber(
+      value.cumulative_regret,
+      `${label}.cumulative_regret`,
+    ),
+  };
+}
+
+function parseStrategyInfoSetReport(
+  value: unknown,
+  label: string,
+): StrategyInfoSetReport {
+  if (!isRecord(value)) {
+    throw new Error(`${label} must be an object.`);
+  }
+
+  if (!Array.isArray(value.actions) || value.actions.length === 0) {
+    throw new Error(`${label}.actions must be a non-empty array.`);
+  }
+
+  if (value.locked !== undefined && typeof value.locked !== "boolean") {
+    throw new Error(`${label}.locked must be a boolean when provided.`);
+  }
+
+  return {
+    key: parseString(value.key, `${label}.key`),
+    player: parseInteger(value.player, `${label}.player`, { min: 0 }),
+    visits: parseInteger(value.visits, `${label}.visits`, { min: 0 }),
+    locked: value.locked ?? false,
+    actions: value.actions.map((action, index) =>
+      parseStrategyActionReport(action, `${label}.actions[${index}]`),
+    ),
+  };
+}
+
+export function isStrategyReport(value: unknown): value is StrategyReport {
+  try {
+    parseStrategyReport(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function parseStrategyReport(value: unknown): StrategyReport {
+  if (!isRecord(value)) {
+    throw new Error("Strategy report must be an object.");
+  }
+
+  if (!Array.isArray(value.info_sets)) {
+    throw new Error("Strategy report info_sets must be an array.");
+  }
+
+  return normalizeStrategyReport({
+    game: parseString(value.game, "Strategy report game"),
+    players: parseStringArray(value.players, "Strategy report players"),
+    iterations: parseInteger(value.iterations, "Strategy report iterations", { min: 0 }),
+    expected_utilities: parseNumberArray(
+      value.expected_utilities,
+      "Strategy report expected_utilities",
+    ),
+    info_sets: value.info_sets.map((infoSet, index) =>
+      parseStrategyInfoSetReport(infoSet, `Strategy report info_sets[${index}]`),
+    ),
+  });
 }
 
 export function normalizeStrategyReport(strategy: StrategyReport): StrategyReport {

@@ -47,6 +47,7 @@ import {
   sortCards,
 } from "@/lib/strategy-utils";
 import type { StrategyHistoryTreeNode } from "@/lib/strategy-utils";
+import { useLatestRequest } from "@/lib/use-latest-request";
 
 type UnsavedChangesChoice = "save" | "discard" | "cancel";
 
@@ -865,6 +866,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
     null,
   );
   const [isPending, startTransition] = useTransition();
+  const { beginRequest, isLatestRequest } = useLatestRequest();
   const hasInitializedRef = useRef(false);
   const strategyDirectoryRef = useRef(strategyDirectory);
   const selectedPathRef = useRef<string | null>(null);
@@ -944,12 +946,17 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
 
   const loadStrategy = useCallback(
     async (path: string, { syncSelection = true }: { syncSelection?: boolean } = {}) => {
+      const requestId = beginRequest();
       setLoading(true);
       setError(null);
       setNotice(null);
 
       try {
         const strategy = await loadStrategyFile(path);
+        if (!isLatestRequest(requestId)) {
+          return;
+        }
+
         const rootId = buildDecisionTree(strategy)[0]?.id;
         selectedPathRef.current = path;
         startTransition(() => {
@@ -967,20 +974,31 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
           onSelectedStrategyPathChange(path);
         }
       } catch (loadError) {
+        if (!isLatestRequest(requestId)) {
+          return;
+        }
         setError(loadError instanceof Error ? loadError.message : "Failed to load strategy.");
       } finally {
-        setLoading(false);
+        if (isLatestRequest(requestId)) {
+          setLoading(false);
+        }
       }
     },
-    [onSelectedStrategyPathChange, startTransition],
+    [beginRequest, isLatestRequest, onSelectedStrategyPathChange, startTransition],
   );
 
   const refreshFiles = useCallback(
     async (preferredPath?: string) => {
+      const requestId = beginRequest();
+      setLoading(true);
       setError(null);
 
       try {
         const nextFiles = await listStrategies(strategyDirectory);
+        if (!isLatestRequest(requestId)) {
+          return;
+        }
+
         setFiles(nextFiles);
 
         const currentSelection = preferredPath ?? selectedStrategyPath ?? selectedPathRef.current;
@@ -997,10 +1015,24 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
           clearLoadedStrategy({ syncSelection: selectedStrategyPath !== null });
         }
       } catch (loadError) {
+        if (!isLatestRequest(requestId)) {
+          return;
+        }
         setError(loadError instanceof Error ? loadError.message : "Failed to load files.");
+      } finally {
+        if (isLatestRequest(requestId)) {
+          setLoading(false);
+        }
       }
     },
-    [clearLoadedStrategy, loadStrategy, selectedStrategyPath, strategyDirectory],
+    [
+      beginRequest,
+      clearLoadedStrategy,
+      isLatestRequest,
+      loadStrategy,
+      selectedStrategyPath,
+      strategyDirectory,
+    ],
   );
 
   useEffect(() => {

@@ -2,7 +2,10 @@
 
 use wasm_bindgen::prelude::*;
 
-use crate::engine::{OptimizeRequest, ReplayRequest, TrainRequest, optimize, replay, train};
+use crate::engine::{
+    InspectKuhnStateRequest, OptimizeRequest, ReplayRequest, TrainRequest, inspect_kuhn_state,
+    optimize, replay, train,
+};
 
 #[wasm_bindgen(start)]
 pub fn initialize_panic_hook() {
@@ -30,5 +33,14 @@ pub fn replay_engine(request: JsValue) -> Result<JsValue, JsValue> {
     let request: ReplayRequest = serde_wasm_bindgen::from_value(request)
         .map_err(|error| JsValue::from_str(&error.to_string()))?;
     let response = replay(request).map_err(|error| JsValue::from_str(&error.to_string()))?;
+    serde_wasm_bindgen::to_value(&response).map_err(|error| JsValue::from_str(&error.to_string()))
+}
+
+#[wasm_bindgen]
+pub fn inspect_kuhn_state_engine(request: JsValue) -> Result<JsValue, JsValue> {
+    let request: InspectKuhnStateRequest = serde_wasm_bindgen::from_value(request)
+        .map_err(|error| JsValue::from_str(&error.to_string()))?;
+    let response =
+        inspect_kuhn_state(request).map_err(|error| JsValue::from_str(&error.to_string()))?;
     serde_wasm_bindgen::to_value(&response).map_err(|error| JsValue::from_str(&error.to_string()))
 }
