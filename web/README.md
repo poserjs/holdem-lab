@@ -90,9 +90,9 @@ Important rules:
 
 ## Practice Mode Highlights
 
-- loads the active game's strategies for `kuhn_2p` and `kuhn_3p`;
+- loads the active game's strategies for `kuhn_2p`, `kuhn_3p`, and `kuhn_4p`;
 - deals repeatable sessions from a seed;
-- filters by hero player (`Player 0`, `Player 1`, `Player 2` when applicable, or `Any`) and hero card;
+- filters by hero player (`Player 0`, `Player 1`, `Player 2`, `Player 3` when applicable, or `Any`) and hero card;
 - optional hand log and strategy hints;
 - recent results and running utility tracking.
 

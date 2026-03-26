@@ -13,14 +13,14 @@ can grow later without rewriting the trainer.
 
 ## Current Capabilities
 
-- train fresh 2-player or 3-player Kuhn poker strategies with vanilla CFR;
+- train fresh 2-player, 3-player, or 4-player Kuhn poker strategies with vanilla CFR;
 - continue training from a saved JSON strategy with `optimize`;
 - replay a saved strategy with exact and sampled utility reports;
 - edit action probabilities in the web workbench and save variants;
 - lock individual infosets so optimization keeps those action mixes fixed;
 - inspect the decision tree by history and card;
 - view range-style decision tables for the selected spot;
-- practice against loaded `kuhn_2p` or `kuhn_3p` strategies in the browser with optional hints;
+- practice against loaded `kuhn_2p`, `kuhn_3p`, or `kuhn_4p` strategies in the browser with optional hints;
 - switch web execution between browser WASM and server-native Rust.
 
 ## Requirements
@@ -45,7 +45,7 @@ cargo run --release -- train \
   --output strategies/kuhn_2p_strategy.json
 ```
 
-Use `--game kuhn_3p` to train the 3-player variant. If `--output` is omitted, the CLI now picks a game-specific default file name.
+Use `--game kuhn_3p` or `--game kuhn_4p` to train the multiplayer variants. If `--output` is omitted, the CLI now picks a game-specific default file name.
 
 Continue CFR from a saved strategy:
 
@@ -127,7 +127,7 @@ also builds the release Rust executable first.
 Saved strategies contain:
 
 - `format_version`;
-- `game`, currently `kuhn_2p` or `kuhn_3p`;
+- `game`, currently `kuhn_2p`, `kuhn_3p`, or `kuhn_4p`;
 - `players`;
 - total `iterations`;
 - `expected_utilities`;
@@ -189,6 +189,7 @@ Replay reports contain:
 - `src/cfr.rs`: reusable vanilla CFR trainer and strategy import/export.
 - `src/games/kuhn.rs`: Kuhn poker rules and tests.
 - `src/games/kuhn_3p.rs`: three-player Kuhn poker rules and tests.
+- `src/games/kuhn_4p.rs`: four-player Kuhn poker rules and tests.
 - `src/engine.rs`: shared train/optimize/replay request layer.
 - `src/replay.rs`: strategy validation, exact evaluation, and sampled replay.
 - `src/wasm.rs`: WASM bindings used by the browser worker.

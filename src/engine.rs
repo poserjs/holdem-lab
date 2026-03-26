@@ -7,6 +7,7 @@ use crate::cfr::{CfrTrainer, StrategyImportError, StrategyReport};
 use crate::games::GameId;
 use crate::games::kuhn::{Card, KuhnAction, KuhnPoker};
 use crate::games::kuhn_3p::{Card as KuhnThreePlayerCard, KuhnThreePlayerPoker};
+use crate::games::kuhn_4p::{Card as KuhnFourPlayerCard, KuhnFourPlayerPoker};
 use crate::replay::{PolicyProfile, ReplayError, ReplayReport, replay_strategy};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -50,6 +51,20 @@ pub struct InspectKuhn3pStateRequest {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct InspectKuhn3pStateResponse {
+    pub history_key: String,
+    pub legal_actions: Vec<String>,
+    pub next_player: Option<usize>,
+    pub utility: Option<Vec<f64>>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct InspectKuhn4pStateRequest {
+    pub cards: [String; 4],
+    pub history: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct InspectKuhn4pStateResponse {
     pub history_key: String,
     pub legal_actions: Vec<String>,
     pub next_player: Option<usize>,
@@ -115,6 +130,7 @@ pub fn train(request: TrainRequest) -> Result<StrategyReport, EngineError> {
     Ok(match request.game {
         GameId::KuhnTwoPlayer => train_with_game(KuhnPoker, request.iterations),
         GameId::KuhnThreePlayer => train_with_game(KuhnThreePlayerPoker, request.iterations),
+        GameId::KuhnFourPlayer => train_with_game(KuhnFourPlayerPoker, request.iterations),
     })
 }
 
@@ -140,6 +156,12 @@ pub fn optimize(request: OptimizeRequest) -> Result<StrategyReport, EngineError>
             request.iterations,
             total_iterations,
         )?,
+        GameId::KuhnFourPlayer => optimize_with_game(
+            KuhnFourPlayerPoker,
+            &request.strategy,
+            request.iterations,
+            total_iterations,
+        )?,
     })
 }
 
@@ -155,6 +177,9 @@ pub fn replay(request: ReplayRequest) -> Result<ReplayReport, EngineError> {
         }
         GameId::KuhnThreePlayer => {
             replay_strategy(&KuhnThreePlayerPoker, &profile, request.hands, request.seed)?
+        }
+        GameId::KuhnFourPlayer => {
+            replay_strategy(&KuhnFourPlayerPoker, &profile, request.hands, request.seed)?
         }
     })
 }
@@ -241,6 +266,51 @@ pub fn inspect_kuhn_3p_state(
     })
 }
 
+pub fn inspect_kuhn_4p_state(
+    request: InspectKuhn4pStateRequest,
+) -> Result<InspectKuhn4pStateResponse, EngineError> {
+    let game = KuhnFourPlayerPoker;
+    let cards = [
+        KuhnFourPlayerCard::from_short_name(&request.cards[0])
+            .ok_or_else(|| EngineError::InvalidCard(request.cards[0].clone()))?,
+        KuhnFourPlayerCard::from_short_name(&request.cards[1])
+            .ok_or_else(|| EngineError::InvalidCard(request.cards[1].clone()))?,
+        KuhnFourPlayerCard::from_short_name(&request.cards[2])
+            .ok_or_else(|| EngineError::InvalidCard(request.cards[2].clone()))?,
+        KuhnFourPlayerCard::from_short_name(&request.cards[3])
+            .ok_or_else(|| EngineError::InvalidCard(request.cards[3].clone()))?,
+    ];
+    let history: Vec<KuhnAction> = request
+        .history
+        .iter()
+        .map(|action| {
+            KuhnAction::from_label(action).ok_or_else(|| EngineError::InvalidAction(action.clone()))
+        })
+        .collect::<Result<_, _>>()?;
+    let state = game
+        .state_from_history(cards, &history)
+        .ok_or(EngineError::InvalidHistory)?;
+    let utility = game.terminal_utilities(cards, &history);
+    let legal_actions = game.legal_actions(&state);
+    let next_player = if utility.is_some() {
+        None
+    } else if legal_actions.is_empty() {
+        return Err(EngineError::InvalidHistory);
+    } else {
+        Some(game.next_player(&state))
+    };
+
+    Ok(InspectKuhn4pStateResponse {
+        history_key: game.history_key(&history),
+        legal_actions: legal_actions
+            .iter()
+            .map(|action| action.label().to_string())
+            .collect(),
+        next_player,
+        utility,
+    })
+}
+
 fn train_with_game<G: crate::game::ExtensiveGame>(game: G, iterations: usize) -> StrategyReport {
     let mut trainer = CfrTrainer::new(game);
     trainer.train(iterations);
@@ -261,8 +331,9 @@ fn optimize_with_game<G: crate::game::ExtensiveGame>(
 #[cfg(test)]
 mod tests {
     use super::{
-        InspectKuhn3pStateRequest, InspectKuhnStateRequest, OptimizeRequest, ReplayRequest,
-        TrainRequest, inspect_kuhn_3p_state, inspect_kuhn_state, optimize, replay, train,
+        InspectKuhn3pStateRequest, InspectKuhn4pStateRequest, InspectKuhnStateRequest,
+        OptimizeRequest, ReplayRequest, TrainRequest, inspect_kuhn_3p_state, inspect_kuhn_4p_state,
+        inspect_kuhn_state, optimize, replay, train,
     };
     use crate::games::GameId;
 
@@ -279,7 +350,7 @@ mod tests {
     #[test]
     fn optimize_preserves_iteration_total() {
         let baseline = train(TrainRequest {
-            game: GameId::KuhnThreePlayer,
+            game: GameId::KuhnFourPlayer,
             iterations: 100,
         })
         .expect("training should succeed");
@@ -310,6 +381,28 @@ mod tests {
     }
 
     #[test]
+    fn train_and_replay_kuhn_4p_round_trip() {
+        let strategy = train(TrainRequest {
+            game: GameId::KuhnFourPlayer,
+            iterations: 100,
+        })
+        .expect("training should succeed");
+        let replay_report = replay(ReplayRequest {
+            hands: 100,
+            seed: 7,
+            strategy: strategy.clone(),
+        })
+        .expect("replay should succeed");
+
+        assert_eq!(strategy.game, GameId::KuhnFourPlayer);
+        assert_eq!(strategy.players.len(), 4);
+        assert_eq!(replay_report.game, GameId::KuhnFourPlayer);
+        assert_eq!(replay_report.players.len(), 4);
+        assert_eq!(replay_report.exact_expected_utilities.len(), 4);
+        assert_eq!(replay_report.simulated_average_utilities.len(), 4);
+    }
+
+    #[test]
     fn inspect_kuhn_state_returns_shared_rule_snapshot() {
         let snapshot = inspect_kuhn_state(InspectKuhnStateRequest {
             cards: ["J".to_string(), "K".to_string()],
@@ -334,6 +427,25 @@ mod tests {
         assert_eq!(snapshot.history_key, "p0:c/p1:b");
         assert_eq!(snapshot.legal_actions, vec!["call", "fold"]);
         assert_eq!(snapshot.next_player, Some(2));
+        assert_eq!(snapshot.utility, None);
+    }
+
+    #[test]
+    fn inspect_kuhn_4p_state_returns_shared_rule_snapshot() {
+        let snapshot = inspect_kuhn_4p_state(InspectKuhn4pStateRequest {
+            cards: [
+                "T".to_string(),
+                "J".to_string(),
+                "Q".to_string(),
+                "K".to_string(),
+            ],
+            history: vec!["check".to_string(), "check".to_string(), "bet".to_string()],
+        })
+        .expect("snapshot should be computed");
+
+        assert_eq!(snapshot.history_key, "p0:c/p1:c/p2:b");
+        assert_eq!(snapshot.legal_actions, vec!["call", "fold"]);
+        assert_eq!(snapshot.next_player, Some(3));
         assert_eq!(snapshot.utility, None);
     }
 }

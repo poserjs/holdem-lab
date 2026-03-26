@@ -18,6 +18,18 @@ export function inspect_kuhn_3p_state_engine(request) {
  * @param {any} request
  * @returns {any}
  */
+export function inspect_kuhn_4p_state_engine(request) {
+    const ret = wasm.inspect_kuhn_4p_state_engine(request);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * @param {any} request
+ * @returns {any}
+ */
 export function inspect_kuhn_state_engine(request) {
     const ret = wasm.inspect_kuhn_state_engine(request);
     if (ret[2]) {

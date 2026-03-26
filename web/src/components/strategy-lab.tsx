@@ -4,6 +4,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 
 import { KuhnPractice } from "@/components/practice/kuhn-practice";
 import { KuhnThreePlayerPractice } from "@/components/practice/kuhn-3p-practice";
+import { KuhnFourPlayerPractice } from "@/components/practice/kuhn-4p-practice";
 import { StrategyTrainer } from "@/components/strategy-trainer";
 import {
   DEFAULT_GAME_ID,
@@ -317,6 +318,7 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
     {
       kuhn_2p: null,
       kuhn_3p: null,
+      kuhn_4p: null,
     },
   );
   const activeGame = useSyncExternalStore(
@@ -512,6 +514,13 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
           />
         ) : activeGameValue === "kuhn_3p" ? (
           <KuhnThreePlayerPractice
+            isActive={activeTab === "practice"}
+            strategyDirectory={activeStrategyDirectory}
+            selectedStrategyPath={activeSelectedStrategyPath}
+            onSelectedStrategyPathChange={setActiveSelectedStrategyPath}
+          />
+        ) : activeGameValue === "kuhn_4p" ? (
+          <KuhnFourPlayerPractice
             isActive={activeTab === "practice"}
             strategyDirectory={activeStrategyDirectory}
             selectedStrategyPath={activeSelectedStrategyPath}
