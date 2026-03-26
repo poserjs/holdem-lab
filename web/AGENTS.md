@@ -8,8 +8,8 @@ to deprecation notices.
 
 ## Web Context
 
-`web/` is the strategy lab for the shared Rust Kuhn poker engine. It is not a
-mock UI. It actively:
+`web/` is the strategy lab for the shared Rust CFR engine. It is not a mock UI.
+It actively:
 
 - trains fresh strategies;
 - edits and saves strategy JSON files inside the repo workspace;
@@ -17,17 +17,29 @@ mock UI. It actively:
 - optimizes saved strategies;
 - runs practice sessions against a loaded strategy.
 
+The current supported game is `kuhn_2p`, but the app is now wired around an
+active-game selection and per-game adapters so more games can be added.
+
 ## Important Invariants
 
 - Default backend is `Browser WASM`, executed through
   `src/workers/engine.worker.ts`.
 - `Server Native` goes through `src/app/api/engine/route.ts` and
   `src/lib/server/strategy-store.ts`.
+- Strategy JSON is authoritative about the game. The web schema expects
+  `format_version` and `game`.
+- The canonical two-player Kuhn game ID is `kuhn_2p`. Legacy files that still
+  use `kuhn_poker` should normalize to `kuhn_2p`.
 - Strategy files must stay inside the workspace root. Root-style paths like
   `/strategies/foo.json` are workspace-relative, not OS-root absolute.
 - Older strategy JSON may omit `locked`; TypeScript normalization should keep
   defaulting it to `false`.
-- Practice mode only accepts `kuhn_poker` strategies.
+- The app persists active game, per-game strategy directory, and execution
+  backend in browser storage.
+- Strategy file lists in the lab are filtered by the active game.
+- Shared workbench code must not rely on Kuhn-specific infoset parsing; that
+  behavior belongs in a per-game adapter.
+- Practice mode only accepts `kuhn_2p` strategies today.
 
 ## File Map
 
@@ -35,10 +47,26 @@ mock UI. It actively:
 - `src/components/strategy-trainer.tsx`: train tab.
 - `src/components/strategy-workbench.tsx`: explore tab with edit/save/replay/optimize flows.
 - `src/components/practice/`: practice session UI and table rendering.
+- `src/lib/game-config.ts`: active-game registry and per-game defaults.
 - `src/lib/engine-client.ts`: chooses browser or server engine execution.
 - `src/lib/engine-types.ts`: engine request/response contract.
 - `src/lib/strategy-types.ts`: strategy schema and normalization.
+- `src/lib/strategy-view.ts`: per-game workbench adapter lookup.
+- `src/lib/kuhn/strategy-view.ts`: Kuhn-specific workbench adapter.
 - `src/lib/server/workspace.ts`: workspace path containment rules.
+
+## Change Guardrails
+
+- If you add or rename a game, update `src/lib/game-config.ts`, the Rust-side
+  game registry, and the workbench adapter lookup together.
+- If you change the engine request shape, keep `src/lib/engine-types.ts`,
+  `src/lib/engine-client.ts`, `src/workers/engine.worker.ts`, and the server
+  engine route in sync.
+- If you touch strategy parsing, preserve normalization for legacy
+  `kuhn_poker` files and older JSON missing `locked`.
+- If you extend practice beyond `kuhn_2p`, keep it as an explicitly
+  game-specific surface instead of pushing those rules into shared workbench
+  utilities.
 
 ## Exit Criteria
 
