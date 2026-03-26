@@ -20,15 +20,9 @@ import { StrategyFilesPanel } from "@/components/strategy-files-panel";
 import { executeEngineCommand } from "@/lib/engine-client";
 import { buildStrategyPathSuggestion } from "@/lib/strategy-directory";
 import { engineBackendLabel, type EngineBackend } from "@/lib/engine-types";
-import {
-  listStrategies,
-  loadStrategy as loadStrategyFile,
-  saveStrategy as saveStrategyFile,
-} from "@/lib/strategy-storage";
 import type {
   ReplayReport,
   StrategyDecisionGroup,
-  StrategyFileEntry,
   StrategyActionReport,
   StrategyInfoSetReport,
   StrategyReport,
@@ -47,14 +41,12 @@ import {
   sortCards,
 } from "@/lib/strategy-utils";
 import type { StrategyHistoryTreeNode } from "@/lib/strategy-utils";
-import { useLatestRequest } from "@/lib/use-latest-request";
-
-type UnsavedChangesChoice = "save" | "discard" | "cancel";
-
-type UnsavedChangesPrompt = {
-  actionLabel: string;
-  description: string;
-};
+import {
+  useUnsavedChangesGuard,
+  type UnsavedChangesChoice,
+  type UnsavedChangesPrompt,
+} from "@/lib/strategy-workbench/use-unsaved-changes-guard";
+import { useWorkbenchStrategyState } from "@/lib/strategy-workbench/use-workbench-strategy-state";
 
 const integerFormatter = new Intl.NumberFormat("en-US");
 
@@ -843,36 +835,48 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
   ) {
   const defaultSavePath = buildStrategyPathSuggestion(strategyDirectory);
   const [hasHydrated, setHasHydrated] = useState(false);
-  const [files, setFiles] = useState<StrategyFileEntry[]>([]);
-  const [strategy, setStrategy] = useState<StrategyReport | null>(null);
-  const [baselineStrategy, setBaselineStrategy] = useState<StrategyReport | null>(null);
-  const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [savePath, setSavePath] = useState(defaultSavePath);
-  const [optimizeIterations, setOptimizeIterations] = useState("100000");
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedInfoSetKey, setSelectedInfoSetKey] = useState<string | null>(null);
-  const [expandedNodeIds, setExpandedNodeIds] = useState<Set<string>>(new Set());
   const [showRegretValues, setShowRegretValues] = useState(false);
   const [showCardsAndPercentages, setShowCardsAndPercentages] = useState(true);
   const [hands, setHands] = useState("100000");
   const [seed, setSeed] = useState("7");
-  const [replayReport, setReplayReport] = useState<ReplayReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const [unsavedChangesPrompt, setUnsavedChangesPrompt] = useState<UnsavedChangesPrompt | null>(
-    null,
-  );
   const [isPending, startTransition] = useTransition();
-  const { beginRequest, isLatestRequest } = useLatestRequest();
-  const hasInitializedRef = useRef(false);
-  const strategyDirectoryRef = useRef(strategyDirectory);
-  const selectedPathRef = useRef<string | null>(null);
-  const unsavedChangesResolverRef = useRef<((choice: UnsavedChangesChoice) => void) | null>(
-    null,
-  );
+  const {
+    files,
+    strategy,
+    setStrategy,
+    baselineStrategy,
+    selectedPath,
+    savePath,
+    setSavePath,
+    optimizeIterations,
+    setOptimizeIterations,
+    expandedNodeIds,
+    setExpandedNodeIds,
+    replayReport,
+    setReplayReport,
+    error,
+    setError,
+    notice,
+    setNotice,
+    loading,
+    setLoading,
+    dirty,
+    setDirty,
+    selectedPathRef,
+    loadStrategy,
+    refreshFiles,
+    saveCurrentStrategy,
+    discardCurrentStrategyChanges,
+  } = useWorkbenchStrategyState({
+    defaultSavePath,
+    strategyDirectory,
+    selectedStrategyPath,
+    onSelectedStrategyPathChange,
+    startTransition,
+  });
 
   const decisionGroups = useMemo(() => buildDecisionGroups(strategy), [strategy]);
   const decisionTree = useMemo(() => buildDecisionTree(strategy), [strategy]);
@@ -884,195 +888,6 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
   useEffect(() => {
     setHasHydrated(true);
   }, []);
-
-  useEffect(() => {
-    selectedPathRef.current = selectedPath;
-  }, [selectedPath]);
-
-  useEffect(() => {
-    if (!dirty) {
-      return;
-    }
-
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [dirty]);
-
-  useEffect(() => {
-    return () => {
-      unsavedChangesResolverRef.current?.("cancel");
-      unsavedChangesResolverRef.current = null;
-    };
-  }, []);
-
-  const resolveUnsavedChangesPrompt = useCallback((choice: UnsavedChangesChoice) => {
-    const resolver = unsavedChangesResolverRef.current;
-    unsavedChangesResolverRef.current = null;
-    setUnsavedChangesPrompt(null);
-    resolver?.(choice);
-  }, []);
-
-  const promptForUnsavedChanges = useCallback(
-    (actionLabel: string, description: string) =>
-      new Promise<UnsavedChangesChoice>((resolve) => {
-        unsavedChangesResolverRef.current = resolve;
-        setUnsavedChangesPrompt({ actionLabel, description });
-      }),
-    [],
-  );
-
-  const clearLoadedStrategy = useCallback(
-    ({ syncSelection = false }: { syncSelection?: boolean } = {}) => {
-      selectedPathRef.current = null;
-      setStrategy(null);
-      setBaselineStrategy(null);
-      setSelectedPath(null);
-      setSavePath(defaultSavePath);
-      setOptimizeIterations("100000");
-      setReplayReport(null);
-      setDirty(false);
-
-      if (syncSelection) {
-        onSelectedStrategyPathChange(null);
-      }
-    },
-    [defaultSavePath, onSelectedStrategyPathChange],
-  );
-
-  const loadStrategy = useCallback(
-    async (path: string, { syncSelection = true }: { syncSelection?: boolean } = {}) => {
-      const requestId = beginRequest();
-      setLoading(true);
-      setError(null);
-      setNotice(null);
-
-      try {
-        const strategy = await loadStrategyFile(path);
-        if (!isLatestRequest(requestId)) {
-          return;
-        }
-
-        const rootId = buildDecisionTree(strategy)[0]?.id;
-        selectedPathRef.current = path;
-        startTransition(() => {
-          setStrategy(strategy);
-          setBaselineStrategy(strategy);
-          setSelectedPath(path);
-          setSavePath(path);
-          setOptimizeIterations((current) => current || strategy.iterations.toString());
-          setExpandedNodeIds(new Set(rootId ? [rootId] : []));
-          setReplayReport(null);
-          setDirty(false);
-        });
-
-        if (syncSelection) {
-          onSelectedStrategyPathChange(path);
-        }
-      } catch (loadError) {
-        if (!isLatestRequest(requestId)) {
-          return;
-        }
-        setError(loadError instanceof Error ? loadError.message : "Failed to load strategy.");
-      } finally {
-        if (isLatestRequest(requestId)) {
-          setLoading(false);
-        }
-      }
-    },
-    [beginRequest, isLatestRequest, onSelectedStrategyPathChange, startTransition],
-  );
-
-  const refreshFiles = useCallback(
-    async (preferredPath?: string) => {
-      const requestId = beginRequest();
-      setLoading(true);
-      setError(null);
-
-      try {
-        const nextFiles = await listStrategies(strategyDirectory);
-        if (!isLatestRequest(requestId)) {
-          return;
-        }
-
-        setFiles(nextFiles);
-
-        const currentSelection = preferredPath ?? selectedStrategyPath ?? selectedPathRef.current;
-        const nextSelection =
-          (currentSelection && nextFiles.some((file) => file.path === currentSelection)
-            ? currentSelection
-            : nextFiles[0]?.path ?? null);
-
-        if (nextSelection) {
-          await loadStrategy(nextSelection, {
-            syncSelection: nextSelection !== selectedStrategyPath,
-          });
-        } else {
-          clearLoadedStrategy({ syncSelection: selectedStrategyPath !== null });
-        }
-      } catch (loadError) {
-        if (!isLatestRequest(requestId)) {
-          return;
-        }
-        setError(loadError instanceof Error ? loadError.message : "Failed to load files.");
-      } finally {
-        if (isLatestRequest(requestId)) {
-          setLoading(false);
-        }
-      }
-    },
-    [
-      beginRequest,
-      clearLoadedStrategy,
-      isLatestRequest,
-      loadStrategy,
-      selectedStrategyPath,
-      strategyDirectory,
-    ],
-  );
-
-  useEffect(() => {
-    if (hasInitializedRef.current) {
-      return;
-    }
-
-    hasInitializedRef.current = true;
-    void refreshFiles();
-  }, [refreshFiles]);
-
-  useEffect(() => {
-    if (!hasInitializedRef.current || strategyDirectoryRef.current === strategyDirectory) {
-      return;
-    }
-
-    strategyDirectoryRef.current = strategyDirectory;
-    void refreshFiles();
-  }, [refreshFiles, strategyDirectory]);
-
-  useEffect(() => {
-    if (selectedPathRef.current) {
-      return;
-    }
-
-    setSavePath(defaultSavePath);
-  }, [defaultSavePath]);
-
-  useEffect(() => {
-    if (!hasInitializedRef.current || selectedStrategyPath === selectedPathRef.current) {
-      return;
-    }
-
-    if (!selectedStrategyPath) {
-      clearLoadedStrategy();
-      return;
-    }
-
-    void loadStrategy(selectedStrategyPath, { syncSelection: false });
-  }, [clearLoadedStrategy, loadStrategy, selectedStrategyPath]);
 
   useEffect(() => {
     if (decisionGroups.length === 0) {
@@ -1096,112 +911,15 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
       setSelectedInfoSetKey(nextGroup.infoSetKeys[0] ?? null);
     }
   }, [decisionGroups, selectedGroupId, selectedInfoSetKey]);
-
-  const saveCurrentStrategy = useCallback(
-    async ({ preferredNotice }: { preferredNotice?: string } = {}) => {
-      if (!strategy) {
-        return false;
-      }
-
-      setLoading(true);
-      setError(null);
-      setNotice(null);
-
-      try {
-        const path = await saveStrategyFile(savePath, strategy);
-
-        await refreshFiles(path);
-
-        setNotice(preferredNotice ?? `Saved to ${path}`);
-        setDirty(false);
-        return true;
-      } catch (saveError) {
-        setError(saveError instanceof Error ? saveError.message : "Failed to save strategy.");
-        return false;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [refreshFiles, savePath, strategy],
-  );
-
-  const discardCurrentStrategyChanges = useCallback(
-    async ({ preferredNotice }: { preferredNotice?: string } = {}) => {
-      if (!baselineStrategy) {
-        return;
-      }
-
-      setError(null);
-      setNotice(preferredNotice ?? "Changes discarded.");
-      setStrategy(baselineStrategy);
-      setDirty(false);
-      setReplayReport(null);
-    },
-    [baselineStrategy],
-  );
-
-  const confirmUnsavedChanges = useCallback(
-    async (
-      actionLabel: string,
-      description: string,
-      {
-        onDiscard,
-        saveNotice,
-      }: {
-        onDiscard?: () => void | Promise<void>;
-        saveNotice?: string;
-      } = {},
-    ) => {
-      if (!dirty) {
-        return true;
-      }
-
-      const choice = await promptForUnsavedChanges(actionLabel, description);
-      if (choice === "cancel") {
-        return false;
-      }
-
-      if (choice === "save") {
-        const saved = await saveCurrentStrategy({ preferredNotice: saveNotice ?? "Changes saved." });
-        if (!saved) {
-          return false;
-        }
-      }
-
-      if (choice === "discard") {
-        await onDiscard?.();
-      }
-
-      return true;
-    },
-    [dirty, promptForUnsavedChanges, saveCurrentStrategy],
-  );
-
-  const runWithUnsavedChangesGuard = useCallback(
-    async (
-      actionLabel: string,
-      description: string,
-      action: () => Promise<void>,
-      {
-        onDiscard,
-        saveNotice,
-      }: {
-        onDiscard?: () => void | Promise<void>;
-        saveNotice?: string;
-      } = {},
-    ) => {
-      const confirmed = await confirmUnsavedChanges(actionLabel, description, {
-        onDiscard,
-        saveNotice,
-      });
-      if (!confirmed) {
-        return;
-      }
-
-      await action();
-    },
-    [confirmUnsavedChanges],
-  );
+  const {
+    unsavedChangesPrompt,
+    resolveUnsavedChangesPrompt,
+    confirmUnsavedChanges,
+    runWithUnsavedChangesGuard,
+  } = useUnsavedChangesGuard({
+    dirty,
+    saveChanges: saveCurrentStrategy,
+  });
 
   useImperativeHandle(
     ref,
