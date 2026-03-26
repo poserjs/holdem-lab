@@ -218,12 +218,6 @@ function StrategySettings({
 
 export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
   const [activeTab, setActiveTab] = useState<LabTab>(initialTab);
-  const [mountedTabs, setMountedTabs] = useState<Record<LabTab, boolean>>({
-    train: initialTab === "train",
-    explore: initialTab === "explore",
-    practice: initialTab === "practice",
-    settings: initialTab === "settings",
-  });
   const [selectedStrategyPath, setSelectedStrategyPath] = useState<string | null>(null);
   const strategyDirectory = useSyncExternalStore(
     subscribeToStoredStrategyDirectory,
@@ -276,14 +270,6 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
       }
     }
 
-    setMountedTabs((current) =>
-      current[tab]
-        ? current
-        : {
-            ...current,
-            [tab]: true,
-          },
-    );
     setActiveTab(tab);
 
     const url = new URL(window.location.href);
@@ -362,56 +348,48 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
         </div>
       </section>
 
-      {mountedTabs.train && (
-        <div hidden={activeTab !== "train"} aria-hidden={activeTab !== "train"}>
-          <StrategyTrainer
-            engineBackend={activeExecutionBackend}
-            strategyDirectory={activeStrategyDirectory}
-            selectedStrategyPath={selectedStrategyPath}
-            onSelectedStrategyPathChange={setSelectedStrategyPath}
-          />
-        </div>
-      )}
+      <div hidden={activeTab !== "train"} aria-hidden={activeTab !== "train"}>
+        <StrategyTrainer
+          engineBackend={activeExecutionBackend}
+          strategyDirectory={activeStrategyDirectory}
+          selectedStrategyPath={selectedStrategyPath}
+          onSelectedStrategyPathChange={setSelectedStrategyPath}
+        />
+      </div>
 
-      {mountedTabs.explore && (
-        <div hidden={activeTab !== "explore"} aria-hidden={activeTab !== "explore"}>
-          <StrategyWorkbench
-            ref={workbenchRef}
-            engineBackend={activeExecutionBackend}
-            strategyDirectory={activeStrategyDirectory}
-            selectedStrategyPath={selectedStrategyPath}
-            onSelectedStrategyPathChange={setSelectedStrategyPath}
-          />
-        </div>
-      )}
+      <div hidden={activeTab !== "explore"} aria-hidden={activeTab !== "explore"}>
+        <StrategyWorkbench
+          ref={workbenchRef}
+          engineBackend={activeExecutionBackend}
+          strategyDirectory={activeStrategyDirectory}
+          selectedStrategyPath={selectedStrategyPath}
+          onSelectedStrategyPathChange={setSelectedStrategyPath}
+        />
+      </div>
 
-      {mountedTabs.practice && (
-        <div hidden={activeTab !== "practice"} aria-hidden={activeTab !== "practice"}>
-          <KuhnPractice
-            isActive={activeTab === "practice"}
-            strategyDirectory={activeStrategyDirectory}
-            selectedStrategyPath={selectedStrategyPath}
-            onSelectedStrategyPathChange={setSelectedStrategyPath}
-          />
-        </div>
-      )}
+      <div hidden={activeTab !== "practice"} aria-hidden={activeTab !== "practice"}>
+        <KuhnPractice
+          isActive={activeTab === "practice"}
+          strategyDirectory={activeStrategyDirectory}
+          selectedStrategyPath={selectedStrategyPath}
+          onSelectedStrategyPathChange={setSelectedStrategyPath}
+        />
+      </div>
 
-      {mountedTabs.settings && (
-        <div hidden={activeTab !== "settings"} aria-hidden={activeTab !== "settings"}>
-          <StrategySettings
-            activeDirectory={activeStrategyDirectory}
-            draftDirectory={strategyDirectoryInput}
-            activeExecutionBackend={activeExecutionBackend}
-            draftExecutionBackend={executionBackendInput}
-            onApply={applyStrategyDirectory}
-            onDraftDirectoryChange={setStrategyDirectoryDraft}
-            onDraftExecutionBackendChange={setExecutionBackendDraft}
-            onApplyExecutionBackend={applyExecutionBackend}
-            onResetExecutionBackend={resetExecutionBackend}
-            onReset={resetStrategyDirectory}
-          />
-        </div>
-      )}
+      <div hidden={activeTab !== "settings"} aria-hidden={activeTab !== "settings"}>
+        <StrategySettings
+          activeDirectory={activeStrategyDirectory}
+          draftDirectory={strategyDirectoryInput}
+          activeExecutionBackend={activeExecutionBackend}
+          draftExecutionBackend={executionBackendInput}
+          onApply={applyStrategyDirectory}
+          onDraftDirectoryChange={setStrategyDirectoryDraft}
+          onDraftExecutionBackendChange={setExecutionBackendDraft}
+          onApplyExecutionBackend={applyExecutionBackend}
+          onResetExecutionBackend={resetExecutionBackend}
+          onReset={resetStrategyDirectory}
+        />
+      </div>
     </div>
   );
 }
