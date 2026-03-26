@@ -350,6 +350,7 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
 
       <div hidden={activeTab !== "train"} aria-hidden={activeTab !== "train"}>
         <StrategyTrainer
+          isActive={activeTab === "train"}
           engineBackend={activeExecutionBackend}
           strategyDirectory={activeStrategyDirectory}
           selectedStrategyPath={selectedStrategyPath}
@@ -360,6 +361,7 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
       <div hidden={activeTab !== "explore"} aria-hidden={activeTab !== "explore"}>
         <StrategyWorkbench
           ref={workbenchRef}
+          isActive={activeTab === "explore"}
           engineBackend={activeExecutionBackend}
           strategyDirectory={activeStrategyDirectory}
           selectedStrategyPath={selectedStrategyPath}

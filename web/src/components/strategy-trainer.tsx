@@ -11,6 +11,7 @@ import type { StrategyFileEntry } from "@/lib/strategy-types";
 import { useLatestRequest } from "@/lib/use-latest-request";
 
 type StrategyTrainerProps = {
+  isActive: boolean;
   engineBackend: EngineBackend;
   strategyDirectory: string;
   selectedStrategyPath: string | null;
@@ -41,6 +42,7 @@ function MetricTile({
 }
 
 export function StrategyTrainer({
+  isActive,
   engineBackend,
   strategyDirectory,
   selectedStrategyPath,
@@ -62,6 +64,7 @@ export function StrategyTrainer({
   const strategyDirectoryRef = useRef(strategyDirectory);
   const selectedPathRef = useRef<string | null>(selectedStrategyPath);
   const previousDefaultOutputPathRef = useRef(defaultOutputPath);
+  const wasActiveRef = useRef(isActive);
 
   useEffect(() => {
     selectedPathRef.current = selectedPath;
@@ -145,6 +148,17 @@ export function StrategyTrainer({
     strategyDirectoryRef.current = strategyDirectory;
     void refreshFiles();
   }, [refreshFiles, strategyDirectory]);
+
+  useEffect(() => {
+    const wasActive = wasActiveRef.current;
+    wasActiveRef.current = isActive;
+
+    if (!hasInitializedRef.current || !isActive || wasActive) {
+      return;
+    }
+
+    void refreshFiles();
+  }, [isActive, refreshFiles]);
 
   useEffect(() => {
     if (!hasInitializedRef.current || selectedStrategyPath === selectedPathRef.current) {

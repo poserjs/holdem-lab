@@ -105,6 +105,7 @@ export function KuhnPractice({
   const hasInitializedRef = useRef(false);
   const strategyDirectoryRef = useRef(strategyDirectory);
   const selectedPathRef = useRef<string | null>(null);
+  const wasActiveRef = useRef(isActive);
   const commandGridRef = useRef<HTMLElement | null>(null);
   const setupPanelRef = useRef<HTMLDivElement | null>(null);
   const scorePanelRef = useRef<HTMLDivElement | null>(null);
@@ -242,6 +243,17 @@ export function KuhnPractice({
     strategyDirectoryRef.current = strategyDirectory;
     void refreshFiles();
   }, [refreshFiles, strategyDirectory]);
+
+  useEffect(() => {
+    const wasActive = wasActiveRef.current;
+    wasActiveRef.current = isActive;
+
+    if (!hasInitializedRef.current || !isActive || wasActive) {
+      return;
+    }
+
+    void refreshFiles();
+  }, [isActive, refreshFiles]);
 
   useEffect(() => {
     if (!hasInitializedRef.current || selectedStrategyPath === selectedPathRef.current) {

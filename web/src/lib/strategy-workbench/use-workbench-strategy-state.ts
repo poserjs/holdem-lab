@@ -16,6 +16,7 @@ import { buildDecisionTree } from "@/lib/strategy-utils";
 import { useLatestRequest } from "@/lib/use-latest-request";
 
 type StrategyStateOptions = {
+  isActive: boolean;
   defaultSavePath: string;
   strategyDirectory: string;
   selectedStrategyPath: string | null;
@@ -24,6 +25,7 @@ type StrategyStateOptions = {
 };
 
 export function useWorkbenchStrategyState({
+  isActive,
   defaultSavePath,
   strategyDirectory,
   selectedStrategyPath,
@@ -46,6 +48,7 @@ export function useWorkbenchStrategyState({
   const hasInitializedRef = useRef(false);
   const strategyDirectoryRef = useRef(strategyDirectory);
   const selectedPathRef = useRef<string | null>(null);
+  const wasActiveRef = useRef(isActive);
 
   useEffect(() => {
     selectedPathRef.current = selectedPath;
@@ -177,6 +180,17 @@ export function useWorkbenchStrategyState({
     strategyDirectoryRef.current = strategyDirectory;
     void refreshFiles();
   }, [refreshFiles, strategyDirectory]);
+
+  useEffect(() => {
+    const wasActive = wasActiveRef.current;
+    wasActiveRef.current = isActive;
+
+    if (!hasInitializedRef.current || !isActive || wasActive) {
+      return;
+    }
+
+    void refreshFiles();
+  }, [isActive, refreshFiles]);
 
   useEffect(() => {
     if (selectedPathRef.current) {

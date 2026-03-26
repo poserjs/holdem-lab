@@ -46,6 +46,7 @@ export type StrategyWorkbenchHandle = {
 };
 
 type StrategyWorkbenchProps = {
+  isActive: boolean;
   engineBackend: EngineBackend;
   strategyDirectory: string;
   selectedStrategyPath: string | null;
@@ -55,6 +56,7 @@ type StrategyWorkbenchProps = {
 export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWorkbenchProps>(
   function StrategyWorkbench(
     {
+      isActive,
       engineBackend,
       strategyDirectory,
       selectedStrategyPath,
@@ -100,6 +102,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
       saveCurrentStrategy,
       discardCurrentStrategyChanges,
     } = useWorkbenchStrategyState({
+      isActive,
       defaultSavePath,
       strategyDirectory,
       selectedStrategyPath,
