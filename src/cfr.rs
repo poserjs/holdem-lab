@@ -26,6 +26,11 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::game::{ExtensiveGame, GameNode};
+use crate::games::GameId;
+
+fn current_strategy_format_version() -> u32 {
+    1
+}
 
 /// Strategy data stored per information set.
 ///
@@ -132,8 +137,11 @@ fn uniform_strategy(action_count: usize) -> Vec<f64> {
 /// the output without reverse engineering hidden state from the trainer.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct StrategyReport {
-    /// Game name supplied by the concrete implementation.
-    pub game: String,
+    /// Strategy JSON schema version.
+    #[serde(default = "current_strategy_format_version")]
+    pub format_version: u32,
+    /// Stable game identifier supplied by the concrete implementation.
+    pub game: GameId,
     /// Human-readable label for each strategic player.
     pub players: Vec<String>,
     /// Number of CFR iterations used to produce the report.
@@ -175,8 +183,8 @@ pub struct ActionReport {
 #[derive(Debug)]
 pub enum StrategyImportError {
     GameMismatch {
-        expected: String,
-        found: String,
+        expected: GameId,
+        found: GameId,
     },
     DuplicateInfoSet {
         key: String,
@@ -289,10 +297,10 @@ impl<G: ExtensiveGame> CfrTrainer<G> {
     ) -> Result<Self, StrategyImportError> {
         let mut trainer = Self::new(game);
 
-        if report.game != trainer.game.name() {
+        if report.game != trainer.game.game_id() {
             return Err(StrategyImportError::GameMismatch {
-                expected: trainer.game.name().to_string(),
-                found: report.game.clone(),
+                expected: trainer.game.game_id(),
+                found: report.game,
             });
         }
 
@@ -405,7 +413,8 @@ impl<G: ExtensiveGame> CfrTrainer<G> {
             .collect();
 
         StrategyReport {
-            game: self.game.name().to_string(),
+            format_version: self.game.game_id().strategy_format_version(),
+            game: self.game.game_id(),
             players: (0..self.game.num_players())
                 .map(|player| self.game.player_label(player))
                 .collect(),

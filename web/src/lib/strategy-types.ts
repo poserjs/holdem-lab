@@ -1,3 +1,9 @@
+import {
+  CURRENT_STRATEGY_FORMAT_VERSION,
+  normalizeGameId,
+  type GameId,
+} from "@/lib/game-config";
+
 export type StrategyActionReport = {
   name: string;
   average_probability: number;
@@ -13,7 +19,8 @@ export type StrategyInfoSetReport = {
 };
 
 export type StrategyReport = {
-  game: string;
+  format_version: number;
+  game: GameId;
   players: string[];
   iterations: number;
   expected_utilities: number[];
@@ -21,7 +28,7 @@ export type StrategyReport = {
 };
 
 export type ReplayReport = {
-  game: string;
+  game: GameId;
   players: string[];
   hands: number;
   seed: number;
@@ -34,7 +41,7 @@ export type ReplayReport = {
 export type StrategyFileEntry = {
   path: string;
   name: string;
-  game: string;
+  game: GameId;
   iterations: number;
   infoSetCount: number;
   updatedAt: string;
@@ -70,6 +77,14 @@ function parseString(value: unknown, label: string): string {
   }
 
   return value;
+}
+
+function parseGameId(value: unknown, label: string): GameId {
+  if (typeof value !== "string") {
+    throw new Error(`${label} must be a string.`);
+  }
+
+  return normalizeGameId(value);
 }
 
 function parseInteger(
@@ -175,7 +190,11 @@ export function parseStrategyReport(value: unknown): StrategyReport {
   }
 
   return normalizeStrategyReport({
-    game: parseString(value.game, "Strategy report game"),
+    format_version:
+      value.format_version === undefined
+        ? CURRENT_STRATEGY_FORMAT_VERSION
+        : parseInteger(value.format_version, "Strategy report format_version", { min: 1 }),
+    game: parseGameId(value.game, "Strategy report game"),
     players: parseStringArray(value.players, "Strategy report players"),
     iterations: parseInteger(value.iterations, "Strategy report iterations", { min: 0 }),
     expected_utilities: parseNumberArray(
@@ -191,6 +210,8 @@ export function parseStrategyReport(value: unknown): StrategyReport {
 export function normalizeStrategyReport(strategy: StrategyReport): StrategyReport {
   return {
     ...strategy,
+    format_version: strategy.format_version || CURRENT_STRATEGY_FORMAT_VERSION,
+    game: normalizeGameId(strategy.game),
     info_sets: strategy.info_sets.map((infoSet) => ({
       ...infoSet,
       locked: infoSet.locked ?? false,

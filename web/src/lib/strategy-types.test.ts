@@ -30,6 +30,8 @@ test("parseStrategyReport normalizes valid reports", () => {
     ],
   });
 
+  assert.equal(report.game, "kuhn_2p");
+  assert.equal(report.format_version, 1);
   assert.equal(report.info_sets[0].locked, false);
   assert.equal(report.info_sets[0].actions[0].name, "check");
 });

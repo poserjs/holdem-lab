@@ -84,8 +84,8 @@ pub trait ExtensiveGame {
     type State: Clone;
     type Action: Clone;
 
-    /// Human-readable name used in exported JSON.
-    fn name(&self) -> &'static str;
+    /// Stable identifier used in exported strategy JSON.
+    fn game_id(&self) -> GameId;
 
     /// Number of strategic players in the game.
     fn num_players(&self) -> usize;
@@ -112,3 +112,4 @@ pub trait ExtensiveGame {
         format!("player_{player}")
     }
 }
+use crate::games::GameId;

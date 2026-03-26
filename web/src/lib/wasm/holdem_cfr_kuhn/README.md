@@ -40,24 +40,25 @@ Train a new strategy:
 
 ```bash
 cargo run --release -- train \
+  --game kuhn_2p \
   --iterations 100000 \
-  --output strategies/kuhn_strategy.json
+  --output strategies/kuhn_2p_strategy.json
 ```
 
 Continue CFR from a saved strategy:
 
 ```bash
 cargo run --release -- optimize \
-  --input strategies/kuhn_strategy.json \
+  --input strategies/kuhn_2p_strategy.json \
   --iterations 100000 \
-  --output strategies/kuhn_strategy_optimized.json
+  --output strategies/kuhn_2p_strategy_optimized.json
 ```
 
 Replay a saved strategy with sampled hands:
 
 ```bash
 cargo run --release -- replay \
-  --input strategies/kuhn_strategy.json \
+  --input strategies/kuhn_2p_strategy.json \
   --hands 100000 \
   --seed 7
 ```
@@ -66,7 +67,7 @@ Emit replay output as JSON:
 
 ```bash
 cargo run --release -- replay \
-  --input strategies/kuhn_strategy.json \
+  --input strategies/kuhn_2p_strategy.json \
   --hands 100000 \
   --seed 7 \
   --format json
@@ -87,7 +88,7 @@ The web app lives in [`web/`](./web) and exposes four main tabs:
 - `Train`: create a new strategy file from scratch;
 - `Explore`: load, edit, save, replay, and optimize strategy files;
 - `Practice`: play repeated hands against a loaded strategy;
-- `Settings`: choose the default strategy directory and execution backend.
+- `Settings`: choose the active game, default strategy directory, and execution backend.
 
 Run it locally:
 
@@ -123,7 +124,8 @@ also builds the release Rust executable first.
 
 Saved strategies contain:
 
-- `game`, currently `kuhn_poker`;
+- `format_version`;
+- `game`, currently `kuhn_2p`;
 - `players`;
 - total `iterations`;
 - `expected_utilities`;
@@ -141,27 +143,36 @@ Example:
 
 ```json
 {
-  "key": "player=0|card=J|history=root",
-  "player": 0,
-  "visits": 100000,
-  "locked": false,
-  "actions": [
+  "format_version": 1,
+  "game": "kuhn_2p",
+  "players": ["player_0", "player_1"],
+  "iterations": 100000,
+  "expected_utilities": [-0.0556, 0.0556],
+  "info_sets": [
     {
-      "name": "check",
-      "average_probability": 0.667,
-      "cumulative_regret": 12.34
-    },
-    {
-      "name": "bet",
-      "average_probability": 0.333,
-      "cumulative_regret": -5.67
+      "key": "player=0|card=J|history=root",
+      "player": 0,
+      "visits": 100000,
+      "locked": false,
+      "actions": [
+        {
+          "name": "check",
+          "average_probability": 0.667,
+          "cumulative_regret": 12.34
+        },
+        {
+          "name": "bet",
+          "average_probability": 0.333,
+          "cumulative_regret": -5.67
+        }
+      ]
     }
   ]
 }
 ```
 
-Older JSON that does not include `locked` still loads correctly and defaults to
-`false`.
+Older JSON that does not include `locked` still loads correctly and defaults to `false`. Older
+files that still use the legacy game ID `kuhn_poker` are normalized to `kuhn_2p` on load.
 
 Replay reports contain:
 

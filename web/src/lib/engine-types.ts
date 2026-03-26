@@ -1,3 +1,4 @@
+import { normalizeGameId, type GameId } from "@/lib/game-config";
 import {
   parseStrategyReport,
   type ReplayReport,
@@ -29,6 +30,7 @@ export const ENGINE_BACKEND_OPTIONS: {
 
 export type TrainEngineRequest = {
   command: "train";
+  game: GameId;
   iterations: number;
   path: string;
 };
@@ -128,6 +130,10 @@ function parseStrategy(value: unknown): StrategyReport {
   return parseStrategyReport(value);
 }
 
+function parseGame(value: unknown): GameId {
+  return normalizeGameId(value);
+}
+
 export function parseEngineCommandRequest(body: unknown): EngineCommandRequest {
   if (!body || typeof body !== "object") {
     throw new Error("Request body must be an object.");
@@ -135,6 +141,7 @@ export function parseEngineCommandRequest(body: unknown): EngineCommandRequest {
 
   const candidate = body as {
     command?: unknown;
+    game?: unknown;
     hands?: unknown;
     iterations?: unknown;
     path?: unknown;
@@ -145,6 +152,7 @@ export function parseEngineCommandRequest(body: unknown): EngineCommandRequest {
   if (candidate.command === "train") {
     return {
       command: "train",
+      game: parseGame(candidate.game),
       iterations: parsePositiveInteger(candidate.iterations, "Iterations"),
       path: parsePath(candidate.path),
     };

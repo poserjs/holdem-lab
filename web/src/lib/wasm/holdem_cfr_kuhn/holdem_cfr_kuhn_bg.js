@@ -99,6 +99,10 @@ export function __wbg___wbindgen_is_object_781bc9f159099513(arg0) {
     const ret = typeof(val) === 'object' && val !== null;
     return ret;
 }
+export function __wbg___wbindgen_is_string_7ef6b97b02428fae(arg0) {
+    const ret = typeof(arg0) === 'string';
+    return ret;
+}
 export function __wbg___wbindgen_is_undefined_52709e72fb9f179c(arg0) {
     const ret = arg0 === undefined;
     return ret;
@@ -136,6 +140,10 @@ export function __wbg_done_08ce71ee07e3bd17(arg0) {
     const ret = arg0.done;
     return ret;
 }
+export function __wbg_entries_e8a20ff8c9757101(arg0) {
+    const ret = Object.entries(arg0);
+    return ret;
+}
 export function __wbg_error_a6fa202b58aa1cd3(arg0, arg1) {
     let deferred0_0;
     let deferred0_1;
@@ -151,6 +159,10 @@ export function __wbg_get_326e41e095fb2575() { return handleError(function (arg0
     const ret = Reflect.get(arg0, arg1);
     return ret;
 }, arguments); }
+export function __wbg_get_a8ee5c45dabc1b3b(arg0, arg1) {
+    const ret = arg0[arg1 >>> 0];
+    return ret;
+}
 export function __wbg_get_unchecked_329cfe50afab7352(arg0, arg1) {
     const ret = arg0[arg1 >>> 0];
     return ret;

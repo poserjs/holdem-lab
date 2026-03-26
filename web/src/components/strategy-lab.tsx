@@ -5,14 +5,19 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { KuhnPractice } from "@/components/practice/kuhn-practice";
 import { StrategyTrainer } from "@/components/strategy-trainer";
 import {
+  DEFAULT_GAME_ID,
+  GAME_OPTIONS,
+  gameDefinition,
+  gameLabel,
+  normalizeGameId,
+  type GameId,
+} from "@/lib/game-config";
+import {
   persistExecutionBackend,
   readStoredExecutionBackend,
   subscribeToStoredExecutionBackend,
 } from "@/lib/execution-backend";
-import {
-  DEFAULT_STRATEGY_DIRECTORY,
-  normalizeStrategyDirectory,
-} from "@/lib/strategy-directory";
+import { normalizeStrategyDirectory } from "@/lib/strategy-directory";
 import {
   DEFAULT_ENGINE_BACKEND,
   ENGINE_BACKEND_OPTIONS,
@@ -26,16 +31,56 @@ import {
 
 type LabTab = "train" | "explore" | "practice" | "settings";
 
-const STRATEGY_DIRECTORY_STORAGE_KEY = "holdem-cfr-kuhn.strategy-directory";
+const ACTIVE_GAME_STORAGE_KEY = "holdem-cfr-kuhn.active-game";
+const ACTIVE_GAME_STORAGE_EVENT = "holdem-cfr-kuhn:active-game";
+const STRATEGY_DIRECTORY_STORAGE_KEY_PREFIX = "holdem-cfr-kuhn.strategy-directory";
 const STRATEGY_DIRECTORY_STORAGE_EVENT = "holdem-cfr-kuhn:strategy-directory";
 
-function readStoredStrategyDirectory(): string {
+function strategyDirectoryStorageKey(game: GameId): string {
+  return `${STRATEGY_DIRECTORY_STORAGE_KEY_PREFIX}.${game}`;
+}
+
+function readStoredActiveGame(): GameId {
   if (typeof window === "undefined") {
-    return DEFAULT_STRATEGY_DIRECTORY;
+    return DEFAULT_GAME_ID;
+  }
+
+  const stored = window.localStorage.getItem(ACTIVE_GAME_STORAGE_KEY);
+  return stored ? normalizeGameId(stored) : DEFAULT_GAME_ID;
+}
+
+function subscribeToStoredActiveGame(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+
+  const handleStorageChange = () => onStoreChange();
+  window.addEventListener("storage", handleStorageChange);
+  window.addEventListener(ACTIVE_GAME_STORAGE_EVENT, handleStorageChange);
+
+  return () => {
+    window.removeEventListener("storage", handleStorageChange);
+    window.removeEventListener(ACTIVE_GAME_STORAGE_EVENT, handleStorageChange);
+  };
+}
+
+function persistActiveGame(game: GameId) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(ACTIVE_GAME_STORAGE_KEY, game);
+  window.dispatchEvent(new Event(ACTIVE_GAME_STORAGE_EVENT));
+}
+
+function readStoredStrategyDirectory(game: GameId): string {
+  if (typeof window === "undefined") {
+    return gameDefinition(game).defaultStrategyDirectory;
   }
 
   return normalizeStrategyDirectory(
-    window.localStorage.getItem(STRATEGY_DIRECTORY_STORAGE_KEY) ?? DEFAULT_STRATEGY_DIRECTORY,
+    window.localStorage.getItem(strategyDirectoryStorageKey(game)) ??
+      gameDefinition(game).defaultStrategyDirectory,
   );
 }
 
@@ -54,13 +99,13 @@ function subscribeToStoredStrategyDirectory(onStoreChange: () => void): () => vo
   };
 }
 
-function persistStrategyDirectory(directory: string) {
+function persistStrategyDirectory(game: GameId, directory: string) {
   if (typeof window === "undefined") {
     return;
   }
 
   const normalizedDirectory = normalizeStrategyDirectory(directory);
-  window.localStorage.setItem(STRATEGY_DIRECTORY_STORAGE_KEY, normalizedDirectory);
+  window.localStorage.setItem(strategyDirectoryStorageKey(game), normalizedDirectory);
   window.dispatchEvent(new Event(STRATEGY_DIRECTORY_STORAGE_EVENT));
 }
 
@@ -69,25 +114,35 @@ function subscribeToHydrationState(): () => void {
 }
 
 function StrategySettings({
+  activeGame,
+  draftGame,
   activeDirectory,
   draftDirectory,
   activeExecutionBackend,
   draftExecutionBackend,
+  onApplyGame,
   onApply,
+  onDraftGameChange,
   onDraftDirectoryChange,
   onDraftExecutionBackendChange,
   onApplyExecutionBackend,
+  onResetGame,
   onResetExecutionBackend,
   onReset,
 }: {
+  activeGame: GameId;
+  draftGame: GameId;
   activeDirectory: string;
   draftDirectory: string;
   activeExecutionBackend: EngineBackend;
   draftExecutionBackend: EngineBackend;
+  onApplyGame: () => void;
   onApply: () => void;
+  onDraftGameChange: (value: GameId) => void;
   onDraftDirectoryChange: (value: string) => void;
   onDraftExecutionBackendChange: (value: EngineBackend) => void;
   onApplyExecutionBackend: () => void;
+  onResetGame: () => void;
   onResetExecutionBackend: () => void;
   onReset: () => void;
 }) {
@@ -106,6 +161,10 @@ function StrategySettings({
         </div>
         <div className="hero-metrics">
           <div className="metric-tile">
+            <span className="metric-label">Active Game</span>
+            <span className="metric-value">{gameLabel(activeGame)}</span>
+          </div>
+          <div className="metric-tile">
             <span className="metric-label">Active Directory</span>
             <span className="metric-value">{activeDirectory}</span>
           </div>
@@ -119,6 +178,41 @@ function StrategySettings({
       </section>
 
       <section className="settings-grid">
+        <div className="panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Active Game</h2>
+              <p>Select which game this workspace view should train, filter, and explore.</p>
+            </div>
+            <span className="pill">Stored in this browser</span>
+          </div>
+
+          <label className="field-label" htmlFor="active-game">
+            Game
+          </label>
+          <select
+            id="active-game"
+            className="text-field"
+            value={draftGame}
+            onChange={(event) => onDraftGameChange(normalizeGameId(event.target.value))}
+          >
+            {GAME_OPTIONS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+
+          <div className="settings-actions">
+            <button className="primary-button settings-primary-button" type="button" onClick={onApplyGame}>
+              Apply Game
+            </button>
+            <button className="ghost-button" type="button" onClick={onResetGame}>
+              Reset to Default
+            </button>
+          </div>
+        </div>
+
         <div className="panel">
           <div className="panel-heading">
             <div>
@@ -140,7 +234,7 @@ function StrategySettings({
             className="text-field"
             value={draftDirectory}
             onChange={(event) => onDraftDirectoryChange(event.target.value)}
-            placeholder={DEFAULT_STRATEGY_DIRECTORY}
+            placeholder={gameDefinition(draftGame).defaultStrategyDirectory}
             spellCheck={false}
           />
 
@@ -218,11 +312,20 @@ function StrategySettings({
 
 export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
   const [activeTab, setActiveTab] = useState<LabTab>(initialTab);
-  const [selectedStrategyPath, setSelectedStrategyPath] = useState<string | null>(null);
+  const [selectedStrategyPaths, setSelectedStrategyPaths] = useState<Record<GameId, string | null>>(
+    {
+      kuhn_2p: null,
+    },
+  );
+  const activeGame = useSyncExternalStore(
+    subscribeToStoredActiveGame,
+    readStoredActiveGame,
+    () => DEFAULT_GAME_ID,
+  );
   const strategyDirectory = useSyncExternalStore(
     subscribeToStoredStrategyDirectory,
-    readStoredStrategyDirectory,
-    () => DEFAULT_STRATEGY_DIRECTORY,
+    () => readStoredStrategyDirectory(activeGame),
+    () => gameDefinition(DEFAULT_GAME_ID).defaultStrategyDirectory,
   );
   const executionBackend = useSyncExternalStore(
     subscribeToStoredExecutionBackend,
@@ -234,17 +337,28 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
     () => true,
     () => false,
   );
+  const [activeGameDraft, setActiveGameDraft] = useState<GameId | null>(null);
   const [strategyDirectoryDraft, setStrategyDirectoryDraft] = useState<string | null>(null);
   const [executionBackendDraft, setExecutionBackendDraft] = useState<EngineBackend | null>(null);
   const workbenchRef = useRef<StrategyWorkbenchHandle | null>(null);
+  const activeGameValue = hasHydratedSettings ? activeGame : DEFAULT_GAME_ID;
   const activeStrategyDirectory = hasHydratedSettings
     ? strategyDirectory
-    : DEFAULT_STRATEGY_DIRECTORY;
+    : gameDefinition(DEFAULT_GAME_ID).defaultStrategyDirectory;
   const activeExecutionBackend = hasHydratedSettings
     ? executionBackend
     : DEFAULT_ENGINE_BACKEND;
+  const activeSelectedStrategyPath = selectedStrategyPaths[activeGameValue] ?? null;
+  const activeGameInput = activeGameDraft ?? activeGameValue;
   const strategyDirectoryInput = strategyDirectoryDraft ?? activeStrategyDirectory;
   const executionBackendInput = executionBackendDraft ?? activeExecutionBackend;
+
+  function setActiveSelectedStrategyPath(path: string | null) {
+    setSelectedStrategyPaths((current) => ({
+      ...current,
+      [activeGameValue]: path,
+    }));
+  }
 
   async function activateTab(tab: LabTab) {
     if (tab === activeTab) {
@@ -282,7 +396,13 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
   }
 
   function applyStrategyDirectory() {
-    persistStrategyDirectory(strategyDirectoryInput);
+    persistStrategyDirectory(activeGameInput, strategyDirectoryInput);
+    setStrategyDirectoryDraft(null);
+  }
+
+  function applyActiveGame() {
+    persistActiveGame(activeGameInput);
+    setActiveGameDraft(null);
     setStrategyDirectoryDraft(null);
   }
 
@@ -292,7 +412,16 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
   }
 
   function resetStrategyDirectory() {
-    persistStrategyDirectory(DEFAULT_STRATEGY_DIRECTORY);
+    persistStrategyDirectory(
+      activeGameInput,
+      gameDefinition(activeGameInput).defaultStrategyDirectory,
+    );
+    setStrategyDirectoryDraft(null);
+  }
+
+  function resetActiveGame() {
+    persistActiveGame(DEFAULT_GAME_ID);
+    setActiveGameDraft(null);
     setStrategyDirectoryDraft(null);
   }
 
@@ -350,43 +479,58 @@ export function StrategyLab({ initialTab }: { initialTab: LabTab }) {
 
       <div hidden={activeTab !== "train"} aria-hidden={activeTab !== "train"}>
         <StrategyTrainer
+          activeGame={activeGameValue}
           isActive={activeTab === "train"}
           engineBackend={activeExecutionBackend}
           strategyDirectory={activeStrategyDirectory}
-          selectedStrategyPath={selectedStrategyPath}
-          onSelectedStrategyPathChange={setSelectedStrategyPath}
+          selectedStrategyPath={activeSelectedStrategyPath}
+          onSelectedStrategyPathChange={setActiveSelectedStrategyPath}
         />
       </div>
 
       <div hidden={activeTab !== "explore"} aria-hidden={activeTab !== "explore"}>
         <StrategyWorkbench
           ref={workbenchRef}
+          activeGame={activeGameValue}
           isActive={activeTab === "explore"}
           engineBackend={activeExecutionBackend}
           strategyDirectory={activeStrategyDirectory}
-          selectedStrategyPath={selectedStrategyPath}
-          onSelectedStrategyPathChange={setSelectedStrategyPath}
+          selectedStrategyPath={activeSelectedStrategyPath}
+          onSelectedStrategyPathChange={setActiveSelectedStrategyPath}
         />
       </div>
 
       <div hidden={activeTab !== "practice"} aria-hidden={activeTab !== "practice"}>
-        <KuhnPractice
-          isActive={activeTab === "practice"}
-          strategyDirectory={activeStrategyDirectory}
-          selectedStrategyPath={selectedStrategyPath}
-          onSelectedStrategyPathChange={setSelectedStrategyPath}
-        />
+        {activeGameValue === "kuhn_2p" ? (
+          <KuhnPractice
+            isActive={activeTab === "practice"}
+            strategyDirectory={activeStrategyDirectory}
+            selectedStrategyPath={activeSelectedStrategyPath}
+            onSelectedStrategyPathChange={setActiveSelectedStrategyPath}
+          />
+        ) : (
+          <section className="workbench-shell">
+            <div className="panel">
+              Practice mode is not available yet for {gameLabel(activeGameValue)}.
+            </div>
+          </section>
+        )}
       </div>
 
       <div hidden={activeTab !== "settings"} aria-hidden={activeTab !== "settings"}>
         <StrategySettings
+          activeGame={activeGameValue}
+          draftGame={activeGameInput}
           activeDirectory={activeStrategyDirectory}
           draftDirectory={strategyDirectoryInput}
           activeExecutionBackend={activeExecutionBackend}
           draftExecutionBackend={executionBackendInput}
+          onApplyGame={applyActiveGame}
           onApply={applyStrategyDirectory}
+          onDraftGameChange={setActiveGameDraft}
           onDraftDirectoryChange={setStrategyDirectoryDraft}
           onDraftExecutionBackendChange={setExecutionBackendDraft}
+          onResetGame={resetActiveGame}
           onApplyExecutionBackend={applyExecutionBackend}
           onResetExecutionBackend={resetExecutionBackend}
           onReset={resetStrategyDirectory}

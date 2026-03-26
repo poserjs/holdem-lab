@@ -23,6 +23,7 @@
 use std::fmt;
 
 use crate::game::{ChanceOutcome, DecisionAction, ExtensiveGame, GameNode};
+use crate::games::GameId;
 
 /// The 3 cards in Kuhn poker ordered by rank.
 ///
@@ -252,8 +253,8 @@ impl ExtensiveGame for KuhnPoker {
     type State = KuhnState;
     type Action = KuhnAction;
 
-    fn name(&self) -> &'static str {
-        "kuhn_poker"
+    fn game_id(&self) -> GameId {
+        GameId::KuhnTwoPlayer
     }
 
     fn num_players(&self) -> usize {

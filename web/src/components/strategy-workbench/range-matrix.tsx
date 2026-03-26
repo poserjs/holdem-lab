@@ -1,17 +1,15 @@
 "use client";
 
 import type { StrategyDecisionGroup, StrategyReport } from "@/lib/strategy-types";
-import { describeHistory } from "@/lib/strategy-utils";
+import type { StrategyViewAdapter } from "@/lib/strategy-view-types";
 
 import { DecisionTable } from "./decision-table";
-import {
-  buildDecisionTableRows,
-  type ActionProbabilityEntry,
-} from "./shared";
+import { type ActionProbabilityEntry } from "./shared";
 import { SwitchToggle } from "./switch-toggle";
 
 type RangeMatrixProps = {
   strategy: StrategyReport;
+  strategyViewAdapter: StrategyViewAdapter;
   group: StrategyDecisionGroup | null;
   selectedInfoSetKey: string | null;
   onSelectInfoSet: (infoSetKey: string) => void;
@@ -26,6 +24,7 @@ type RangeMatrixProps = {
 
 export function RangeMatrix({
   strategy,
+  strategyViewAdapter,
   group,
   selectedInfoSetKey,
   onSelectInfoSet,
@@ -45,14 +44,18 @@ export function RangeMatrix({
     );
   }
 
-  const rowInfoSets = buildDecisionTableRows(strategy, group.cards, group.infoSetKeys);
+  const rowInfoSets = strategyViewAdapter.buildDecisionTableRows(
+    strategy,
+    group.cards,
+    group.infoSetKeys,
+  );
 
   return (
     <div className="panel">
       <div className="panel-heading">
         <div>
           <h2>Decision Table</h2>
-          <p>{describeHistory(group.history)}</p>
+          <p>{strategyViewAdapter.describeHistory(group.history)}</p>
         </div>
         <span className="pill">{rowInfoSets.length} card rows</span>
       </div>

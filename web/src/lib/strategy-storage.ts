@@ -1,3 +1,4 @@
+import type { GameId } from "@/lib/game-config";
 import { fetchJson } from "@/lib/http";
 import type { StrategyFileEntry, StrategyReport } from "@/lib/strategy-types";
 
@@ -16,10 +17,19 @@ type SaveResponse = {
   error?: string;
 };
 
-export async function listStrategies(directory: string): Promise<StrategyFileEntry[]> {
-  const data = await fetchJson<StrategiesResponse>(
-    `/api/strategies?directory=${encodeURIComponent(directory)}`,
-  );
+export async function listStrategies(
+  directory: string,
+  game?: GameId,
+): Promise<StrategyFileEntry[]> {
+  const searchParams = new URLSearchParams({
+    directory,
+  });
+
+  if (game) {
+    searchParams.set("game", game);
+  }
+
+  const data = await fetchJson<StrategiesResponse>(`/api/strategies?${searchParams.toString()}`);
   return data.files;
 }
 

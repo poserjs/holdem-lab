@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { StrategyFilesPanel } from "@/components/strategy-files-panel";
 import { executeEngineCommand } from "@/lib/engine-client";
+import { gameDefinition, gameLabel, type GameId } from "@/lib/game-config";
 import { buildStrategyPathSuggestion } from "@/lib/strategy-directory";
 import { engineBackendLabel, type EngineBackend } from "@/lib/engine-types";
 import { listStrategies } from "@/lib/strategy-storage";
@@ -11,6 +12,7 @@ import type { StrategyFileEntry } from "@/lib/strategy-types";
 import { useLatestRequest } from "@/lib/use-latest-request";
 
 type StrategyTrainerProps = {
+  activeGame: GameId;
   isActive: boolean;
   engineBackend: EngineBackend;
   strategyDirectory: string;
@@ -42,15 +44,17 @@ function MetricTile({
 }
 
 export function StrategyTrainer({
+  activeGame,
   isActive,
   engineBackend,
   strategyDirectory,
   selectedStrategyPath,
   onSelectedStrategyPathChange,
 }: StrategyTrainerProps) {
+  const activeGameDefinition = gameDefinition(activeGame);
   const defaultOutputPath = buildStrategyPathSuggestion(
     strategyDirectory,
-    "kuhn_strategy_trained.json",
+    activeGameDefinition.trainedFileName,
   );
   const [files, setFiles] = useState<StrategyFileEntry[]>([]);
   const [selectedPath, setSelectedPath] = useState<string | null>(selectedStrategyPath);
@@ -61,6 +65,7 @@ export function StrategyTrainer({
   const [loading, setLoading] = useState(false);
   const { beginRequest, isLatestRequest } = useLatestRequest();
   const hasInitializedRef = useRef(false);
+  const activeGameRef = useRef(activeGame);
   const strategyDirectoryRef = useRef(strategyDirectory);
   const selectedPathRef = useRef<string | null>(selectedStrategyPath);
   const previousDefaultOutputPathRef = useRef(defaultOutputPath);
@@ -90,7 +95,7 @@ export function StrategyTrainer({
       setError(null);
 
       try {
-        const nextFiles = await listStrategies(strategyDirectory);
+        const nextFiles = await listStrategies(strategyDirectory, activeGame);
         if (!isLatestRequest(requestId)) {
           return;
         }
@@ -124,6 +129,7 @@ export function StrategyTrainer({
     },
     [
       beginRequest,
+      activeGame,
       isLatestRequest,
       onSelectedStrategyPathChange,
       selectedStrategyPath,
@@ -139,6 +145,15 @@ export function StrategyTrainer({
     hasInitializedRef.current = true;
     void refreshFiles();
   }, [refreshFiles]);
+
+  useEffect(() => {
+    if (!hasInitializedRef.current || activeGameRef.current === activeGame) {
+      return;
+    }
+
+    activeGameRef.current = activeGame;
+    void refreshFiles();
+  }, [activeGame, refreshFiles]);
 
   useEffect(() => {
     if (!hasInitializedRef.current || strategyDirectoryRef.current === strategyDirectory) {
@@ -177,6 +192,7 @@ export function StrategyTrainer({
     try {
       const response = await executeEngineCommand(engineBackend, {
         command: "train",
+        game: activeGame,
         path: outputPath,
         iterations: Number(iterations),
       });
@@ -215,9 +231,9 @@ export function StrategyTrainer({
         <div>
           <p className="eyebrow">Fresh Strategy Builder</p>
           <p className="hero-copy">
-            Train a brand new Kuhn strategy from scratch with the selected execution
-            backend, write it into the workspace, and keep the existing strategy list
-            visible while you decide where the next export should land.
+            Train a brand new {gameLabel(activeGame).toLowerCase()} strategy from scratch with
+            the selected execution backend, write it into the workspace, and keep the existing
+            strategy list visible while you decide where the next export should land.
           </p>
         </div>
         <div className="hero-metrics">
@@ -279,8 +295,9 @@ export function StrategyTrainer({
 
           <p className="panel-note">
             The output must stay inside this workspace. Use a relative path like{" "}
-            <strong>strategies/kuhn_strategy.json</strong> or a workspace-root path like{" "}
-            <strong>/strategies/kuhn_strategy.json</strong>.
+            <strong>{`strategies/${activeGameDefinition.trainedFileName}`}</strong> or a
+            workspace-root path like{" "}
+            <strong>{`/strategies/${activeGameDefinition.trainedFileName}`}</strong>.
           </p>
 
           <button

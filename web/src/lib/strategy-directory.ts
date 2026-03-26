@@ -17,7 +17,7 @@ export function normalizeStrategyDirectory(input: string): string {
 
 export function buildStrategyPathSuggestion(
   directory: string,
-  fileName = "kuhn_strategy_variant.json",
+  fileName = "strategy_variant.json",
 ): string {
   const normalizedDirectory = normalizeStrategyDirectory(directory);
 

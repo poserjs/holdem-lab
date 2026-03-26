@@ -15,7 +15,7 @@ export async function executeEngineCommand(
 ): Promise<EngineCommandResponse> {
   switch (request.command) {
     case "train": {
-      const path = await trainStrategy(request.path, request.iterations);
+      const path = await trainStrategy(request.path, request.iterations, request.game);
       const strategy = await loadStrategy(path);
       return { command: "train", path, strategy };
     }

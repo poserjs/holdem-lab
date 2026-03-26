@@ -1,14 +1,18 @@
 "use client";
 
 import type { StrategyDecisionGroup, StrategyReport } from "@/lib/strategy-types";
-import type { StrategyHistoryTreeNode } from "@/lib/strategy-utils";
+import type {
+  StrategyHistoryTreeNode,
+  StrategyViewAdapter,
+} from "@/lib/strategy-view-types";
 
 import { DecisionTable } from "./decision-table";
-import { buildDecisionTableRows, type ActionProbabilityEntry } from "./shared";
+import { type ActionProbabilityEntry } from "./shared";
 import { SwitchToggle } from "./switch-toggle";
 
 type DecisionTreePanelProps = {
   strategy: StrategyReport | null;
+  strategyViewAdapter: StrategyViewAdapter;
   decisionTree: StrategyHistoryTreeNode[];
   visibleNodeCount: number;
   expandedNodeIds: Set<string>;
@@ -30,6 +34,7 @@ type DecisionTreePanelProps = {
 type DecisionTreeNodeProps = {
   node: StrategyHistoryTreeNode;
   strategy: StrategyReport;
+  strategyViewAdapter: StrategyViewAdapter;
   depth: number;
   expandedNodeIds: Set<string>;
   selectedGroupId: string | null;
@@ -49,6 +54,7 @@ type DecisionTreeNodeProps = {
 function DecisionTreeNode({
   node,
   strategy,
+  strategyViewAdapter,
   depth,
   expandedNodeIds,
   selectedGroupId,
@@ -68,7 +74,9 @@ function DecisionTreeNode({
   const isExpanded = expandedNodeIds.has(node.id);
   const hasChildren = node.children.length > 0;
   const isRoot = node.history === "root";
-  const tableRows = showCards ? buildDecisionTableRows(strategy, node.cards, node.infoSetKeys) : [];
+  const tableRows = showCards
+    ? strategyViewAdapter.buildDecisionTableRows(strategy, node.cards, node.infoSetKeys)
+    : [];
   const showTable = showCards && tableRows.length > 0 && (hasChildren ? isExpanded : true);
   const showBody = showTable || (hasChildren && isExpanded);
 
@@ -117,6 +125,7 @@ function DecisionTreeNode({
               key={child.id}
               node={child}
               strategy={strategy}
+              strategyViewAdapter={strategyViewAdapter}
               depth={depth + 1}
               expandedNodeIds={expandedNodeIds}
               selectedGroupId={selectedGroupId}
@@ -141,6 +150,7 @@ function DecisionTreeNode({
 
 export function DecisionTreePanel({
   strategy,
+  strategyViewAdapter,
   decisionTree,
   visibleNodeCount,
   expandedNodeIds,
@@ -181,6 +191,7 @@ export function DecisionTreePanel({
               key={node.id}
               node={node}
               strategy={strategy}
+              strategyViewAdapter={strategyViewAdapter}
               depth={0}
               expandedNodeIds={expandedNodeIds}
               selectedGroupId={selectedGroupId}

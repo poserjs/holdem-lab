@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { GameId } from "@/lib/game-config";
 import {
   listStrategies,
   loadStrategy as loadStrategyFile,
@@ -12,10 +13,11 @@ import type {
   StrategyFileEntry,
   StrategyReport,
 } from "@/lib/strategy-types";
-import { buildDecisionTree } from "@/lib/strategy-utils";
+import { getStrategyViewAdapter } from "@/lib/strategy-view";
 import { useLatestRequest } from "@/lib/use-latest-request";
 
 type StrategyStateOptions = {
+  activeGame: GameId;
   isActive: boolean;
   defaultSavePath: string;
   strategyDirectory: string;
@@ -25,6 +27,7 @@ type StrategyStateOptions = {
 };
 
 export function useWorkbenchStrategyState({
+  activeGame,
   isActive,
   defaultSavePath,
   strategyDirectory,
@@ -46,6 +49,7 @@ export function useWorkbenchStrategyState({
   const [dirty, setDirty] = useState(false);
   const { beginRequest, isLatestRequest } = useLatestRequest();
   const hasInitializedRef = useRef(false);
+  const activeGameRef = useRef(activeGame);
   const strategyDirectoryRef = useRef(strategyDirectory);
   const selectedPathRef = useRef<string | null>(null);
   const wasActiveRef = useRef(isActive);
@@ -85,7 +89,7 @@ export function useWorkbenchStrategyState({
           return;
         }
 
-        const rootId = buildDecisionTree(nextStrategy)[0]?.id;
+        const rootId = getStrategyViewAdapter(nextStrategy.game).buildDecisionTree(nextStrategy)[0]?.id;
         selectedPathRef.current = path;
         startTransition(() => {
           setStrategy(nextStrategy);
@@ -122,7 +126,7 @@ export function useWorkbenchStrategyState({
       setError(null);
 
       try {
-        const nextFiles = await listStrategies(strategyDirectory);
+        const nextFiles = await listStrategies(strategyDirectory, activeGame);
         if (!isLatestRequest(requestId)) {
           return;
         }
@@ -155,6 +159,7 @@ export function useWorkbenchStrategyState({
     },
     [
       beginRequest,
+      activeGame,
       clearLoadedStrategy,
       isLatestRequest,
       loadStrategy,
@@ -171,6 +176,15 @@ export function useWorkbenchStrategyState({
     hasInitializedRef.current = true;
     void refreshFiles();
   }, [refreshFiles]);
+
+  useEffect(() => {
+    if (!hasInitializedRef.current || activeGameRef.current === activeGame) {
+      return;
+    }
+
+    activeGameRef.current = activeGame;
+    void refreshFiles();
+  }, [activeGame, refreshFiles]);
 
   useEffect(() => {
     if (!hasInitializedRef.current || strategyDirectoryRef.current === strategyDirectory) {

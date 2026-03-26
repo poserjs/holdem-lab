@@ -158,8 +158,8 @@ export function KuhnPractice({
           return;
         }
 
-        if (data.strategy.game !== "kuhn_poker") {
-          throw new Error("Practice mode currently supports only kuhn_poker strategies.");
+        if (data.strategy.game !== "kuhn_2p") {
+          throw new Error("Practice mode currently supports only kuhn_2p strategies.");
         }
 
         selectedPathRef.current = path;
@@ -193,7 +193,7 @@ export function KuhnPractice({
 
       try {
         const data = await fetchJson<StrategiesResponse>(
-          `/api/strategies?directory=${encodeURIComponent(strategyDirectory)}`,
+          `/api/strategies?directory=${encodeURIComponent(strategyDirectory)}&game=kuhn_2p`,
         );
         if (!isLatestRequest(requestId)) {
           return;
@@ -424,8 +424,8 @@ export function KuhnPractice({
           style={cappedPanelStyle}
           description={
             strategyDirectory === "/"
-              ? "Choose the robot mix from any saved `kuhn_poker` export in the workspace."
-              : `Choose the robot mix from saved \`kuhn_poker\` exports under ${strategyDirectory}.`
+              ? "Choose the robot mix from any saved `kuhn_2p` export in the workspace."
+              : `Choose the robot mix from saved \`kuhn_2p\` exports under ${strategyDirectory}.`
           }
           files={files}
           selectedPath={selectedPath}

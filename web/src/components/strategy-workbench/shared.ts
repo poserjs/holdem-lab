@@ -2,18 +2,10 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import type {
   StrategyActionReport,
-  StrategyInfoSetReport,
-  StrategyReport,
 } from "@/lib/strategy-types";
-import { findInfoSet, parseInfoSetKey, sortCards } from "@/lib/strategy-utils";
-import type { StrategyHistoryTreeNode } from "@/lib/strategy-utils";
+import type { StrategyHistoryTreeNode } from "@/lib/strategy-view-types";
 
 const integerFormatter = new Intl.NumberFormat("en-US");
-
-export type DecisionTableRow = {
-  card: string;
-  infoSet: StrategyInfoSetReport | null;
-};
 
 export type ActionProbabilityEntry = {
   name: string;
@@ -69,30 +61,6 @@ export function probabilityEquals(
 
 export function isActivationKey(event: ReactKeyboardEvent<HTMLElement>): boolean {
   return event.key === "Enter" || event.key === " ";
-}
-
-export function buildDecisionTableRows(
-  strategy: StrategyReport,
-  cards: string[],
-  infoSetKeys: string[],
-): DecisionTableRow[] {
-  const rows = cards.length
-    ? cards
-    : sortCards(
-        infoSetKeys
-          .map((infoSetKey) => parseInfoSetKey(infoSetKey).card)
-          .filter((card): card is string => Boolean(card)),
-      );
-
-  return rows.map((card) => {
-    const infoSetKey =
-      infoSetKeys.find((candidate) => parseInfoSetKey(candidate).card === card) ?? null;
-
-    return {
-      card,
-      infoSet: findInfoSet(strategy, infoSetKey),
-    };
-  });
 }
 
 export function countTreeNodes(nodes: StrategyHistoryTreeNode[]): number {

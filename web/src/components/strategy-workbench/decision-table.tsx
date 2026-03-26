@@ -4,6 +4,7 @@ import { Lock, LockOpen, RotateCcw } from "lucide-react";
 
 import type { StrategyReport } from "@/lib/strategy-types";
 import { findInfoSet, sortActionsLeastToMostAggressive } from "@/lib/strategy-utils";
+import type { StrategyDecisionTableRow } from "@/lib/strategy-view-types";
 
 import { DecisionBar } from "./decision-bar";
 import {
@@ -11,11 +12,10 @@ import {
   isActivationKey,
   probabilityEquals,
   type ActionProbabilityEntry,
-  type DecisionTableRow,
 } from "./shared";
 
 type DecisionTableProps = {
-  rows: DecisionTableRow[];
+  rows: StrategyDecisionTableRow[];
   selectedInfoSetKey: string | null;
   onSelectInfoSet: (infoSetKey: string) => void;
   onSetActionProbabilities?: (infoSetKey: string, next: ActionProbabilityEntry[]) => void;

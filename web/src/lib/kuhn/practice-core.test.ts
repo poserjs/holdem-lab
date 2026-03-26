@@ -83,7 +83,8 @@ const baseSession: PracticeSession = {
 
 test("getHeroStrategyHintCore reports a fallback when no infoset exists", () => {
   const strategy = createStrategyLookup({
-    game: "kuhn_poker",
+    format_version: 1,
+    game: "kuhn_2p",
     players: ["player_0", "player_1"],
     iterations: 1,
     expected_utilities: [0, 0],
@@ -101,7 +102,8 @@ test("getHeroStrategyHintCore reports a fallback when no infoset exists", () => 
 
 test("applyHeroActionCore advances through robot turns using the injected state inspector", () => {
   const strategyLookup = createStrategyLookup({
-    game: "kuhn_poker",
+    format_version: 1,
+    game: "kuhn_2p",
     players: ["player_0", "player_1"],
     iterations: 1,
     expected_utilities: [0, 0],

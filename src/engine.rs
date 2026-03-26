@@ -4,11 +4,13 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::cfr::{CfrTrainer, StrategyImportError, StrategyReport};
+use crate::games::GameId;
 use crate::games::kuhn::{Card, KuhnAction, KuhnPoker};
 use crate::replay::{PolicyProfile, ReplayError, ReplayReport, replay_strategy};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct TrainRequest {
+    pub game: GameId,
     pub iterations: usize,
 }
 
@@ -175,16 +177,25 @@ mod tests {
         InspectKuhnStateRequest, OptimizeRequest, ReplayRequest, TrainRequest, inspect_kuhn_state,
         optimize, replay, train,
     };
+    use crate::games::GameId;
 
     #[test]
     fn train_requires_positive_iterations() {
-        let error = train(TrainRequest { iterations: 0 }).expect_err("zero iterations should fail");
+        let error = train(TrainRequest {
+            game: GameId::KuhnTwoPlayer,
+            iterations: 0,
+        })
+        .expect_err("zero iterations should fail");
         assert_eq!(error.to_string(), "iterations must be greater than zero");
     }
 
     #[test]
     fn optimize_preserves_iteration_total() {
-        let baseline = train(TrainRequest { iterations: 100 }).expect("training should succeed");
+        let baseline = train(TrainRequest {
+            game: GameId::KuhnTwoPlayer,
+            iterations: 100,
+        })
+        .expect("training should succeed");
         let optimized = optimize(OptimizeRequest {
             iterations: 25,
             strategy: baseline.clone(),
@@ -196,7 +207,11 @@ mod tests {
 
     #[test]
     fn replay_requires_positive_hands() {
-        let strategy = train(TrainRequest { iterations: 100 }).expect("training should succeed");
+        let strategy = train(TrainRequest {
+            game: GameId::KuhnTwoPlayer,
+            iterations: 100,
+        })
+        .expect("training should succeed");
         let error = replay(ReplayRequest {
             hands: 0,
             seed: 7,

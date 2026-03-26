@@ -25,12 +25,12 @@ import {
 import { UnsavedChangesDialog } from "@/components/strategy-workbench/unsaved-changes-dialog";
 import { WorkbenchHero } from "@/components/strategy-workbench/workbench-hero";
 import { executeEngineCommand } from "@/lib/engine-client";
+import { gameDefinition, type GameId } from "@/lib/game-config";
 import { buildStrategyPathSuggestion } from "@/lib/strategy-directory";
 import { engineBackendLabel, type EngineBackend } from "@/lib/engine-types";
 import type { StrategyDecisionGroup } from "@/lib/strategy-types";
+import { getStrategyViewAdapter } from "@/lib/strategy-view";
 import {
-  buildDecisionGroups,
-  buildDecisionTree,
   findInfoSet,
   setActionProbabilities,
   setInfoSetLocked,
@@ -46,6 +46,7 @@ export type StrategyWorkbenchHandle = {
 };
 
 type StrategyWorkbenchProps = {
+  activeGame: GameId;
   isActive: boolean;
   engineBackend: EngineBackend;
   strategyDirectory: string;
@@ -56,6 +57,7 @@ type StrategyWorkbenchProps = {
 export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWorkbenchProps>(
   function StrategyWorkbench(
     {
+      activeGame,
       isActive,
       engineBackend,
       strategyDirectory,
@@ -64,7 +66,10 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
     },
     ref,
   ) {
-    const defaultSavePath = buildStrategyPathSuggestion(strategyDirectory);
+    const defaultSavePath = buildStrategyPathSuggestion(
+      strategyDirectory,
+      gameDefinition(activeGame).variantFileName,
+    );
     const [hasHydrated, setHasHydrated] = useState(false);
     const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
     const [selectedInfoSetKey, setSelectedInfoSetKey] = useState<string | null>(null);
@@ -102,6 +107,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
       saveCurrentStrategy,
       discardCurrentStrategyChanges,
     } = useWorkbenchStrategyState({
+      activeGame,
       isActive,
       defaultSavePath,
       strategyDirectory,
@@ -110,8 +116,18 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
       startTransition,
     });
 
-    const decisionGroups = useMemo(() => buildDecisionGroups(strategy), [strategy]);
-    const decisionTree = useMemo(() => buildDecisionTree(strategy), [strategy]);
+    const strategyViewAdapter = useMemo(
+      () => getStrategyViewAdapter(strategy?.game ?? activeGame),
+      [activeGame, strategy?.game],
+    );
+    const decisionGroups = useMemo(
+      () => strategyViewAdapter.buildDecisionGroups(strategy),
+      [strategy, strategyViewAdapter],
+    );
+    const decisionTree = useMemo(
+      () => strategyViewAdapter.buildDecisionTree(strategy),
+      [strategy, strategyViewAdapter],
+    );
     const selectedGroup =
       decisionGroups.find((group) => group.id === selectedGroupId) ?? decisionGroups[0] ?? null;
     const visibleNodeCount = countTreeNodes(decisionTree);
@@ -417,6 +433,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
         <section className="main-grid">
           <DecisionTreePanel
             strategy={strategy}
+            strategyViewAdapter={strategyViewAdapter}
             decisionTree={decisionTree}
             visibleNodeCount={visibleNodeCount}
             expandedNodeIds={expandedNodeIds}
@@ -439,6 +456,7 @@ export const StrategyWorkbench = forwardRef<StrategyWorkbenchHandle, StrategyWor
             {strategy ? (
               <RangeMatrix
                 strategy={strategy}
+                strategyViewAdapter={strategyViewAdapter}
                 group={selectedGroup}
                 selectedInfoSetKey={selectedInfoSetKey}
                 onSelectInfoSet={(infoSetKey) => {

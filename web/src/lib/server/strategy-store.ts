@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import type { GameId } from "@/lib/game-config";
 import type {
   ReplayReport,
   StrategyFileEntry,
@@ -57,7 +58,10 @@ async function walkJsonFiles(directory: string, output: string[]): Promise<void>
   }
 }
 
-export async function listStrategies(directory = "/"): Promise<StrategyFileEntry[]> {
+export async function listStrategies(
+  directory = "/",
+  game?: GameId,
+): Promise<StrategyFileEntry[]> {
   const files: string[] = [];
   const absoluteDirectory = resolveWorkspacePath(directory);
 
@@ -79,7 +83,7 @@ export async function listStrategies(directory = "/"): Promise<StrategyFileEntry
   const entries = await Promise.all(
     files.map(async (absolutePath) => {
       const strategy = await readStrategyFile(absolutePath);
-      if (!strategy) {
+      if (!strategy || (game && strategy.game !== game)) {
         return null;
       }
 
@@ -147,7 +151,7 @@ export async function replayStrategy(
   seed: number,
 ): Promise<ReplayReport> {
   const root = workspaceRoot();
-  const tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "kuhn-strategy-"));
+  const tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "strategy-replay-"));
   const tempPath = path.join(tempDirectory, "strategy.json");
   const { command, argsPrefix } = await rustExecutable();
 
@@ -216,6 +220,7 @@ export async function optimizeStrategy(
 export async function trainStrategy(
   strategyPath: string,
   iterations: number,
+  game: GameId,
 ): Promise<string> {
   const root = workspaceRoot();
   const normalizedOutputPath = normalizeStrategyPath(strategyPath);
@@ -227,6 +232,8 @@ export async function trainStrategy(
     [
       ...argsPrefix,
       "train",
+      "--game",
+      game,
       "--iterations",
       String(iterations),
       "--output",

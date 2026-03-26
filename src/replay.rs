@@ -15,6 +15,7 @@ use serde::Serialize;
 
 use crate::cfr::StrategyReport;
 use crate::game::{ExtensiveGame, GameNode};
+use crate::games::GameId;
 
 #[derive(Clone, Debug)]
 struct PolicyInfoSet {
@@ -25,7 +26,7 @@ struct PolicyInfoSet {
 /// Executable version of a JSON strategy export.
 #[derive(Clone, Debug)]
 pub struct PolicyProfile {
-    game: String,
+    game: GameId,
     players: Vec<String>,
     saved_expected_utilities: Vec<f64>,
     info_sets: BTreeMap<String, PolicyInfoSet>,
@@ -35,7 +36,7 @@ pub struct PolicyProfile {
 #[derive(Clone, Debug, Serialize)]
 pub struct ReplayReport {
     /// Game name from the loaded strategy file.
-    pub game: String,
+    pub game: GameId,
     /// Human-readable player labels carried through from the source report.
     pub players: Vec<String>,
     /// Number of sampled hands.
@@ -63,8 +64,8 @@ pub enum ReplayError {
         action: String,
     },
     GameMismatch {
-        expected: String,
-        found: String,
+        expected: GameId,
+        found: GameId,
     },
     MissingInfoSet {
         key: String,
@@ -251,10 +252,10 @@ pub fn replay_strategy<G: ExtensiveGame>(
     hands: usize,
     seed: u64,
 ) -> Result<ReplayReport, ReplayError> {
-    if profile.game != game.name() {
+    if profile.game != game.game_id() {
         return Err(ReplayError::GameMismatch {
-            expected: game.name().to_string(),
-            found: profile.game.clone(),
+            expected: game.game_id(),
+            found: profile.game,
         });
     }
 
@@ -279,7 +280,7 @@ pub fn replay_strategy<G: ExtensiveGame>(
         .collect();
 
     Ok(ReplayReport {
-        game: profile.game.clone(),
+        game: profile.game,
         players: profile.players.clone(),
         hands,
         seed,

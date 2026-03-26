@@ -27,6 +27,7 @@ async function executeRequest(
   switch (request.command) {
     case "train": {
       const strategy = wasmEngine.train_engine({
+        game: request.game,
         iterations: request.iterations,
       }) as StrategyReport;
       return {

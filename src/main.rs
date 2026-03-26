@@ -10,13 +10,14 @@ use holdem_cfr_kuhn::cfr::StrategyReport;
 use holdem_cfr_kuhn::engine::{
     OptimizeRequest, ReplayRequest, TrainRequest, optimize, replay, train,
 };
+use holdem_cfr_kuhn::games::GameId;
 use holdem_cfr_kuhn::replay::ReplayReport;
 
-/// Train or replay a Kuhn poker strategy exported as JSON.
+/// Train or replay a saved extensive-form game strategy exported as JSON.
 #[derive(Debug, Parser)]
 #[command(
     name = "holdem-cfr-kuhn",
-    about = "Train or replay a Kuhn poker strategy with Counterfactual Regret Minimization."
+    about = "Train or replay a poker strategy with Counterfactual Regret Minimization."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -26,12 +27,16 @@ struct Cli {
 /// Train a new strategy and export it as JSON.
 #[derive(Debug, ClapArgs)]
 struct TrainArgs {
+    /// Game identifier to train.
+    #[arg(long, value_enum, default_value_t = GameId::KuhnTwoPlayer)]
+    game: GameId,
+
     /// Number of full CFR iterations to run.
     #[arg(long, default_value_t = 100_000)]
     iterations: usize,
 
     /// Output JSON file path.
-    #[arg(long, default_value = "kuhn_strategy.json")]
+    #[arg(long, default_value = "kuhn_2p_strategy.json")]
     output: PathBuf,
 }
 
@@ -53,7 +58,7 @@ struct OptimizeArgs {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Train a Kuhn poker strategy and export it as JSON.
+    /// Train a strategy and export it as JSON.
     Train(TrainArgs),
     /// Continue CFR from a saved JSON strategy and export the refreshed result.
     Optimize(OptimizeArgs),
@@ -99,6 +104,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 fn run_training(args: TrainArgs) -> Result<(), Box<dyn Error>> {
     let report = train(TrainRequest {
+        game: args.game,
         iterations: args.iterations,
     })?;
     let json = serde_json::to_string_pretty(&report)?;
