@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { KuhnPracticeTable } from "@/components/practice/KuhnPracticeTable";
 import { StrategyFilesPanel } from "@/components/strategy-files-panel";
+import { PrimaryActionButton } from "@/components/strategy-workbench/primary-action-button";
 import { fetchJson } from "@/lib/http";
 import {
   applyHeroAction,
@@ -87,6 +88,7 @@ export function KuhnPractice({
   selectedStrategyPath,
   onSelectedStrategyPathChange,
 }: KuhnPracticeProps) {
+  const [hasHydrated, setHasHydrated] = useState(false);
   const [files, setFiles] = useState<StrategyFileEntry[]>([]);
   const [strategy, setStrategy] = useState<StrategyReport | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
@@ -118,6 +120,10 @@ export function KuhnPractice({
   const selectedLabel = strategyDisplayName(selectedPath);
   const configuredTargetHands = Number(targetHands) || 100;
   const configuredFilterSummary = practiceFilterSummary(heroPlayerFilter, heroCardFilter);
+
+  useEffect(() => {
+    setHasHydrated(true);
+  }, []);
 
   useEffect(() => {
     selectedPathRef.current = selectedPath;
@@ -488,14 +494,12 @@ export function KuhnPractice({
             </label>
           </div>
 
-          <button
-            className="primary-button"
-            type="button"
-            onClick={startSession}
+          <PrimaryActionButton
+            hydrated={hasHydrated}
+            label={session ? "Restart Session" : "Start Practice"}
             disabled={!strategyLookup || loading}
-          >
-            {session ? "Restart Session" : "Start Practice"}
-          </button>
+            onClick={startSession}
+          />
 
           <p className="panel-note">
             Loaded strategy: <strong>{selectedLabel}</strong>. Practice filter:{" "}
