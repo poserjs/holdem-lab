@@ -11,7 +11,7 @@
     "build:with-native": "npm run build:engine && next build --webpack",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --test"
+    "test": "tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
@@ -27,6 +27,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.1",
     "tailwindcss": "^4",
+    "tsx": "^4.21.0",
     "typescript": "^5"
   }
 }

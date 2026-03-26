@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 
 const IGNORED_DIRECTORIES = new Set([
@@ -7,8 +8,54 @@ const IGNORED_DIRECTORIES = new Set([
   "target",
 ]);
 
+const WORKSPACE_ROOT_ENV_VAR = "HOLDEM_CFR_WORKSPACE_ROOT";
+
+type PathExists = (targetPath: string) => boolean;
+
+function isWorkspaceRootCandidate(rootPath: string, pathExists: PathExists): boolean {
+  return (
+    pathExists(path.join(rootPath, "Cargo.toml")) &&
+    pathExists(path.join(rootPath, "web", "package.json"))
+  );
+}
+
+export function discoverWorkspaceRoot(
+  startDir = process.cwd(),
+  pathExists: PathExists = fs.existsSync,
+): string {
+  const configuredRoot = process.env[WORKSPACE_ROOT_ENV_VAR]?.trim();
+  if (configuredRoot) {
+    return path.resolve(configuredRoot);
+  }
+
+  let current = path.resolve(startDir);
+  while (true) {
+    if (isWorkspaceRootCandidate(current, pathExists)) {
+      return current;
+    }
+
+    const parent = path.dirname(current);
+    if (parent === current) {
+      break;
+    }
+
+    current = parent;
+  }
+
+  throw new Error(
+    `Could not discover the workspace root from ${startDir}. Set ${WORKSPACE_ROOT_ENV_VAR} to override it.`,
+  );
+}
+
+let cachedWorkspaceRoot: string | null = null;
+
 export function workspaceRoot(): string {
-  return path.resolve(process.cwd(), "..");
+  cachedWorkspaceRoot ??= discoverWorkspaceRoot();
+  return cachedWorkspaceRoot;
+}
+
+export function resetWorkspaceRootCache() {
+  cachedWorkspaceRoot = null;
 }
 
 export function isIgnoredDirectory(name: string): boolean {
